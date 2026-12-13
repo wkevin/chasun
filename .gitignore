@@ -1,0 +1,19 @@
+node_modules/
+dist/
+backups/
+*.log
+.DS_Store
+.vite/
+coverage/
+.env
+.env.local
+*.lock
+web/dist
+/tmp/
+# 本地任务库（SQLite）：运行时数据，不进版本库
+data/
+*.db
+*.db-wal
+*.db-shm
+.session-secret
+*.tgz

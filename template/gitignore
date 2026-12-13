@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+backups/
+data/
+*.db
+*.db-wal
+*.db-shm
+.session-secret
+*.tgz

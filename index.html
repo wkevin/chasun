@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>逐日 · OKR / Task</title>
+
+    <!--
+      图标（别人设计的那套「日轨」：黑日盘 + 一道斜穿它的轨道）。
+      地址都带 %BASE_URL%：挂在 /okr/ 之类的子路径下时，Vite 会替换成
+      对应前缀，图标不会去根目录找。
+    -->
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="16x16" href="%BASE_URL%favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="%BASE_URL%favicon-48.png" />
+    <!-- iOS 加到主屏：用 180px 那张，系统会自己裁圆角 -->
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="逐日" />
+
+    <!-- Android / PWA：manifest 里的图标和启动色 -->
+    <link rel="manifest" href="%BASE_URL%site.webmanifest" />
+    <!-- 浏览器地址栏 / 状态栏颜色跟界面底色走，两套主题各给一个 -->
+    <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14171d" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/web/main.tsx"></script>
+  </body>
+</html>

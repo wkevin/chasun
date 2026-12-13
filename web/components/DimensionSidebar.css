@@ -1,0 +1,504 @@
+/*
+ * 左侧的产品栏。
+ *
+ * 它不是「另一棵树」—— 树在画布上，这里是一份**清单**：
+ * 产品名 + 颜色点 + 关联处数，展开才看到版本与段。
+ *
+ * 排版上有个原则：**不要摊开一大片**。
+ * 每段默认只占一行（段名 + 一行摘要），点开才铺开条目；
+ * 版本默认收起。这样一屏能看完「有哪些产品、哪些版本、每版大概什么情况」，
+ * 想细看再点开。
+ *
+ * 折叠全部用原生 `<details>`：内容一直在 DOM 里（Ctrl+F 搜得到、读屏读得到），
+ * `<summary>` 自带展开状态语义，`details[open]` 给样式用。
+ */
+
+/* ---------- 折叠的通用件 ---------- */
+
+.pr-det {
+  margin: 0;
+}
+
+.pr-det > .pr-sum {
+  display: grid;
+  grid-template-columns: 10px auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 5px;
+  cursor: pointer;
+  list-style: none;
+  padding: 6px 10px;
+  border-radius: 4px;
+}
+
+/* 原生的三角藏掉 —— 自己画一个方向提示（藏了就必须补，方向要看得见） */
+.pr-det > .pr-sum::-webkit-details-marker {
+  display: none;
+}
+
+.pr-det > .pr-sum::before {
+  content: '▸';
+  grid-column: 1;
+  justify-self: center;
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  color: var(--text-dim);
+}
+
+.pr-det[open] > .pr-sum::before {
+  content: '▾';
+}
+
+.pr-det > .pr-sum:hover {
+  background: var(--surface-hover);
+}
+
+/* 键盘焦点看得见（默认的浏览器焦点圈就够了，别自己描一遍） */
+.pr-det > .pr-sum:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ---------- 侧栏外壳 ---------- */
+
+.pr-sidebar {
+  position: relative; /* .pr-resizer 绝对定位的参照 */
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 286px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+}
+
+/* 底部边缘的收起按钮：一下把全部机型收起 → 侧栏跟着收起 */
+.pr-collapse {
+  flex: none;
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-md);
+  line-height: 1;
+  padding: 7px 0;
+}
+
+.pr-collapse:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+/* 右缘的拖拽把手：跟详情面板一个路子，命中区比那条线宽 */
+.pr-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -5px;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  background: none;
+  z-index: 2;
+}
+
+.pr-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 4px;
+  width: 2px;
+  background: transparent;
+  transition: background 120ms;
+}
+
+.pr-resizer:hover::after,
+.pr-resizer:focus-visible::after,
+.pr-resizer[data-dragging]::after {
+  background: var(--accent);
+}
+
+.pr-resizer:focus-visible {
+  outline: none; /* 聚焦提示由 ::after 那条线承担 */
+}
+
+/* ---------- 收起态：一条窄边，每款产品 = 颜色球 + 产品名 ---------- */
+
+.pr-sidebar.is-collapsed {
+  /* 贴着内容收窄，不把整条空出来：多宽由最长的名字决定 */
+  width: max-content;
+  max-width: 240px;
+  min-width: 44px;
+  align-items: stretch;
+  padding-top: 4px;
+}
+
+.pr-rail {
+  list-style: none;
+  margin: 0;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  /* 与展开态的 .pr-list 对齐：顶部 4px、行间距 2px，名字不跳 */
+  padding: 0 0 2px;
+}
+
+/* 颜色球按钮：颜色球 + 产品名一行排开 */
+.pr-rail-btn {
+  display: grid;
+  /* 与展开态的产品行对齐：左缘 10px + 9px 色点 + 6px 间距 → 名字 25px 处 */
+  grid-template-columns: 9px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  /* 按钮默认字体跟 body 不一样（button 有自己那套），不继承就会和展开态的字不一致 */
+  font: inherit;
+  width: 100%;
+  height: 24px;
+  margin-top: 2px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pr-rail-btn:hover {
+  background: var(--surface-hover);
+}
+
+/* 产品行是索引不是按钮：不显示手型 */
+.pr-rail-btn.pr-rail-head {
+  cursor: default;
+}
+
+.pr-rail-btn.pr-rail-head:hover {
+  background: none;
+}
+
+/* 收起态：维度之间也画隔离线（标题那一格的上边） */
+.pr-rail-item + .pr-rail-item .pr-rail-head {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  margin-top: 8px;
+}
+
+.pr-rail-name {
+  grid-column: 2;
+  /* 与展开态 .pr-name 同字体：收起/展开产品名不变 */
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 机型行：比产品行缩进一点（层级靠缩进分，不再靠字体/颜色） */
+.pr-rail-btn.is-version {
+  /* 与展开态的机型行对齐：左缘 12px + 12px 色点列 + 5px 间距 → 名字 29px 处 */
+  grid-template-columns: 12px minmax(0, 1fr);
+  column-gap: 5px;
+  padding-left: 12px;
+}
+
+.pr-rail-btn.is-version .pr-dot-sm {
+  width: 7px;
+  height: 7px;
+  opacity: 0.9;
+}
+
+/* 收起态的机型名与展开态 .pr-version-title 同字体（黑色）：收起/展开不变 */
+.pr-rail-btn.is-version .pr-rail-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* 下线机型（~~P1.2~~）：灰色表达"这档不在了"，不画删除线 */
+.pr-version-title.is-deleted,
+.pr-rail-btn.is-version .pr-rail-name.is-deleted,
+.pr-name.is-deleted {
+  color: var(--text-dim);
+}
+
+/* ---------- 多维度：维度分组标题 ---------- */
+
+/* 只有一个维度时不渲染标题，侧栏保持原来的扁平观感。
+   多个维度之间画一条隔离线：一眼看出哪些条目属于同一个维度。 */
+.pr-dimension + .pr-dimension {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.pr-dim-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px 2px;
+}
+
+.pr-dim-name {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.pr-dim-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+
+.pr-empty {
+  margin: 12px 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+.pr-empty code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  background: var(--surface-hover);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+/* ---------- 维度清单 ---------- */
+
+.pr-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 20px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+/*
+ * 产品色点：颜色说明是哪款产品，形状一律是圆的。
+ *
+ * 名字就在旁边（"P" / "L"），所以侧栏里不需要形状来帮忙区分。
+ */
+.pr-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+/* 版本行上的那一档颜色（小一号，挂在版本名前面） */
+.pr-dot-sm {
+  grid-column: 1;
+  justify-self: center;
+  width: 7px;
+  height: 7px;
+}
+
+/*
+ * 产品行：扁平的**头部行**，不可展开。
+ *
+ * 产品的内容都挂在版本底下，这一行只回答「有哪几款、每款有哪几个版本」。
+ * 机型（版本）在下面缩进一级，点它才展开。
+ */
+.pr-product-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* 与收起态那 24px 的行同高：展开/收起时产品名不上下跳 */
+  height: 24px;
+  margin-top: 2px;
+  padding: 0 10px;
+}
+
+.pr-name {
+  flex: 1 1 auto;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-count {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ---------- 版本 ---------- */
+
+/* 机型行：点 → 名字 → 三角（三角在最右，贴着名字那一行） */
+.pr-version > .pr-sum {
+  grid-template-columns: 12px minmax(0, 1fr) 12px;
+  /* 与收起态那 24px 的行同高：展开/收起时机型名不上下跳 */
+  height: 24px;
+  margin-top: 2px;
+  padding: 0 0 0 12px;   /* 缩进一级：机型挂在大产品下面 */
+}
+
+/* 机型行的三角在右边（DOM 里的那个），左边那个 ::before 就别画了。
+   展开态那条 `.pr-det[open]` 会把 ::before 重新画出来，这里一并按死。 */
+.pr-version > .pr-sum::before,
+.pr-version[open] > .pr-sum::before {
+  content: none;
+}
+
+/* 机型行的展开三角：靠右，跟名字同一行 */
+.pr-version > .pr-sum .pr-caret {
+  grid-column: 3;
+  justify-self: end;
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  color: var(--text-dim);
+}
+
+.pr-version-title {
+  grid-column: 2;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-sections {
+  padding: 2px 0 6px 25px;   /* 跟着机型行的缩进走 */
+}
+
+/* ---------- 段 ---------- */
+
+/*
+ * 段是「一行」：段名 + 摘要（+ 条目数）。摘要展开时让位给条目。
+ * 段名本身就是分类，看得懂；想看细节再点开。
+ */
+.pr-section > .pr-sum {
+  grid-template-columns: 10px auto minmax(0, 1fr) auto;
+  padding: 3px 0;
+}
+
+.pr-section > .pr-sum .pr-label {
+  grid-column: 2;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.pr-section[open] > .pr-sum .pr-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pr-preview {
+  grid-column: 3;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* 展开了就别再占一行给摘要 —— 条目自己就是摘要 */
+.pr-section[open] > .pr-sum .pr-preview {
+  display: none;
+}
+
+/*
+ * 空段（文件里只写了段名，没写条目）。
+ *
+ * **不用 opacity 淡化** —— 淡化会把对比度拉到 4.5:1 以下（文字的可读下限）。
+ * 靠「没有条目数、没有摘要」就能看出它是空的。
+ */
+.pr-section.is-empty > .pr-sum .pr-label {
+  font-style: italic;
+}
+
+/* ---------- 条目 ---------- */
+
+.pr-items {
+  list-style: none;
+  /* 条目从属于它上面那段（段名在 40px 处）。原来只缩进 13px，
+     条目正文落在 38px —— 比段名还靠左 2px，看着像跟段名平级，
+     而不是"这段里列的东西"。多缩进一点，层级才读得出来。 */
+  margin: 3px 0 0 23px;
+  padding: 0;
+}
+
+.pr-item {
+  padding: 3px 0;
+  border-top: 1px dashed var(--border);
+}
+
+.pr-item.is-child {
+  border-top: none;
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+
+.pr-item-text {
+  display: block;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.pr-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.pr-owner {
+  font-size: var(--fs-xs);
+  color: var(--accent);
+}
+
+/* 嵌套子条目（如「触觉传感器」底下的分辨率 / 频率） */
+.pr-children {
+  list-style: none;
+  margin: 2px 0 0 10px;
+  padding: 0 0 0 8px;
+  border-left: 1px solid var(--border);
+}
+
+/* 两枚徽标：跟卡面上一个路子（淡底黑字），只换色相。
+   深色模式下同一套「淡底黑字」翻成「深底浅字」—— 底和字都由 token 给。 */
+.pr-badge {
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: var(--us-badge-fg);
+}
+
+.pr-us {
+  background: var(--us-badge-bg);
+}
+
+.pr-us.is-done {
+  background: var(--us-badge-bg-done);
+}
+
+.pr-issue {
+  color: var(--issue-badge-fg);
+  background: var(--issue-badge-bg);
+}
+
+.pr-issue.is-done {
+  background: var(--issue-badge-bg-done);
+}

@@ -1,0 +1,1846 @@
+/*
+ * 主题只有一份，颜色都在这里。
+ *
+ * 浅色是默认，深色是 @media (prefers-color-scheme: dark) 里把同一批变量换一套值。
+ * **不要在组件里再写死颜色** —— 写死的地方深色模式下必然出问题：
+ * 底色还是浅的，字却跟着主题翻成了浅色，于是字直接消失在底色里
+ * （用户故事那块淡蓝底上的正文，对比度只有 1.0）。
+ */
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --border: #dfe3ea;
+  /* 比 --border 淡一档：给「不该抢眼、但又不该糊进背景」的框用（如详情里的正文） */
+  --border-soft: #e9ecf2;
+  --text: #1f2430;
+  --text-dim: #6b7484;
+  --accent: #3b6ea5;
+  --accent-soft: #e6effa;
+  --danger: #b42318;
+  --ok: #1c7a45;
+  /* 悬停底色：跟着主题走 —— 写死 rgba(0,0,0,.04) 在深色底上是深色叠深色，等于没有反馈 */
+  --surface-hover: #eef1f6;
+
+  /* ---------- 卡片（画布上那张"纸"） ----------
+     卡面原来在 .okr-card 上自己定义了一套 --card-*（全是写死的浅色）。
+     那样整张卡在深色模式下还是一张白纸，而卡面里走 token 的字翻了色 ——
+     淡蓝的 @人名压在白底上，对比度只剩 2.7，等于看不见。
+     整套收进 token：卡面跟着主题走。 */
+  --card-bg: #ffffff;
+  --card-border: #d5d9e0;
+  --card-accent: #3b6ea5;
+  --card-fg: #1f2430;
+  --card-fg-strong: #14181f; /* 卡面标题 */
+  --card-fg-dim: #3d4552;    /* KR 正文 */
+  --card-fg-mute: #6b7484;   /* KR 编号（原来 #8a94a6，白底上只有 3.06，达不到 4.5） */
+  --card-bg-collapsed: #fbfcfe;
+  --card-bg-selected: #f2f7fc;
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --card-shadow-lift: 0 2px 8px rgba(16, 24, 40, 0.12);
+  --card-shadow-selected: 0 0 0 2px rgba(59, 110, 165, 0.22), 0 10px 24px rgba(16, 24, 40, 0.14);
+  --card-ring: 0 0 0 2px rgba(208, 135, 0, 0.25);
+
+  /* ---------- 带底色的块：底 + 字成对 ----------
+     这些块在浅色下是「淡底黑字」，深色下要反过来成「深底浅字」。
+     色相不变（蓝 = 用户故事、绿 = Gitea issue），只是底压深、字提亮。
+     底和字必须一起翻：只翻底不改字，就是浅字压淡蓝底 —— 字没了。 */
+  --us-bg: #dbeafe;       /* 用户故事块（详情面板里那一坨） */
+  --us-fg-link: #2f5c8f;  /* 块里的编号链接（比 --accent 深一档：淡蓝底上要 4.5 才够） */
+  --us-badge-bg: #dbeafe; /* 用户故事徽标：卡面 / 详情 / 左栏共用一套 */
+  --us-badge-bg-done: #bfdbfe;
+  --us-badge-fg: #000000;
+
+  --issue-bg: #dcfce7;
+  --issue-fg-link: #166534;
+  --issue-badge-bg: #dcfce7;
+  --issue-badge-bg-done: #bbf7d0;
+  --issue-badge-fg: #000000;
+
+  /* ---------- Gitea 标签（类型列） ----------
+     底色就是 Gitea 标签自己的颜色，两种主题下都是同一块实色；
+     文字色跟 Gitea 的观感走：红 / 绿 / 蓝用白字，黄底用黑字（白字读不清）。 */
+  --label-bug-bg: #e11d21;
+  --label-bug-fg: #ffffff;
+  --label-info-bg: #009800;
+  --label-info-fg: #ffffff;
+  --label-req-bg: #207de5;
+  --label-req-fg: #ffffff;
+  --label-notes-bg: #fbca04;
+  --label-notes-fg: #000000;
+  --label-supt-bg: #5319e7;
+  --label-supt-fg: #ffffff;
+
+  /* 状态徽标：卡面右上角那枚 */
+  --badge-paused-bg: #fdecec;
+  --badge-paused-fg: #b42318;
+  --badge-adjusted-bg: #fff5e0;
+  --badge-adjusted-fg: #9a5f00;
+  --badge-active-bg: #e9f6ee;
+  --badge-active-fg: #1c7a45;
+  /* 阻塞 / 查不到：红底浅字（浅色下是淡红底深红字） */
+  --badge-blocked-bg: #fdecec;
+  --badge-blocked-fg: #b42318;
+
+  --warn-fg: #9a5f00;      /* 告警：取不到数据 / 编号对不上 */
+  --hit-bg: #fff6d8;       /* 搜索命中的一行 */
+  --mark-bg: #ffe38a;      /* 卡面 <mark> */
+  --fold-bar: #8a94a6;     /* 折叠卡底边那根铰链 */
+  --prod-unknown: #9aa3b2; /* 机型没登记颜色时的兜底灰 */
+  --pill-bg: #b45309;      /* 顶栏 tab 上的命中数（小橙药丸） */
+  --pill-fg: #ffffff;
+  /* 压在强调色 / 状态色上的字。
+     浅色主题里强调色是深的（#3b6ea5），白字正好；
+     深色主题里强调色翻成了亮蓝（#6ea3d8）—— 白字压上去对比度只剩 2.7，
+     得反过来用深字。底色亮就该配深字，这条规律两套主题都成立。 */
+  --on-accent: #ffffff;
+  --on-strong: #ffffff;
+
+  /* ---------- 画布装饰 ----------
+     这几个原来写在 JS 里（React Flow 的网格点、缩略图、连线），
+     写死成浅色主题的值 —— 深色模式下缩略图上盖着一层白纱。
+     全收进 CSS，JS 那边不再自带一套色。 */
+  --canvas-dot: #d7dce4;
+  --edge-stroke: #a9b6c6;
+  --edge-stroke-active: #3b6ea5;
+  --minimap-node: #9fb4cc;
+  --minimap-node-active: #d08700;
+  --minimap-mask: rgba(240, 242, 246, 0.7);
+
+  /* ---------- 任务表 ----------
+     状态 / 优先级 / 难度的药丸：底 + 字成对（跟上面的徽标一个规矩）。
+     「关闭」和「没填」都是中性色 —— 它们是"没有信息"，不该抢注意力。 */
+  --task-head-bg: #f6f8fb;
+  --task-row-hover: #f5f8fc;
+  --task-detail-bg: #fafbfd;
+  --task-banner-bg: #fff5e0;
+  --task-banner-fg: #9a5f00;
+  --status-pending-bg: #eef1f6;
+  --status-pending-fg: #4a5263;
+  --status-running-bg: #e9f6ee;
+  --status-running-fg: #1c7a45;
+  --status-paused-bg: #fff5e0;
+  --status-paused-fg: #9a5f00;
+  --status-blocked-bg: #fdecec;
+  --status-blocked-fg: #b42318;
+  --status-closed-bg: #e4e8ef;
+  --status-closed-fg: #4a5263;
+  --prio-p0-bg: #fdecec;
+  --prio-p0-fg: #b42318;
+  --prio-p1-bg: #fff5e0;
+  --prio-p1-fg: #9a5f00;
+  --prio-p2-bg: #e6effa;
+  --prio-p2-fg: #2f5c8f;
+  --prio-p3-bg: #eef1f6;
+  --prio-p3-fg: #4a5263;
+  --tone-none-bg: #eef1f6;
+  --tone-none-fg: #4a5263;
+
+  /* ---------- 字号阶梯 ----------
+     中文方块字在 11px 以下笔画会糊，所以**阅读型正文从 14px 起**，
+     12px 只给徽标/编号/辅助说明，11px 只留给纯装饰（展开箭头、角标）。
+     组件里一律用这套 token，不再写死 px —— 要整体调大调小只改这里。
+     字号与主题无关；深色 :root 里那份必须一模一样（theme.test 要求两套
+     token 一一对应，别被那条检查绊住）。 */
+  --fs-2xs: 11px;  /* 纯装饰：展开箭头、角标 */
+  --fs-xs: 12px;   /* 徽标、编号、计数、辅助说明 */
+  --fs-sm: 13px;   /* 次要正文、表头、按钮、导航 */
+  --fs-base: 14px; /* 正文基线：任务表、详情、输入框 */
+  --fs-md: 15px;   /* 卡片标题、强调 */
+  --fs-lg: 17px;   /* 面板 / 详情 / 弹窗标题 */
+  --fs-xl: 18px;   /* 品牌名（顶栏「逐日」） */
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171d;
+    --surface: #1c2028;
+    --border: #2e3441;
+    --border-soft: #262b35;
+    --text: #e6e9ef;
+    --text-dim: #98a1b0;
+    --accent: #6ea3d8;
+    --accent-soft: #24344a;
+    --danger: #f08a80;
+    --ok: #6cc99a;
+    --surface-hover: #262b35;
+
+    /* 卡片：不再是一张白纸。底比画布亮一档，靠边线交代轮廓 ——
+       深色底上阴影几乎看不见，边线才是真的"纸的边"。 */
+    --card-bg: #1e232c;
+    --card-border: #333a47;
+    --card-accent: #6ea3d8;
+    --card-fg: #e6e9ef;
+    --card-fg-strong: #f2f5fa;
+    --card-fg-dim: #aeb8c6;
+    --card-fg-mute: #8a94a6;
+    --card-bg-collapsed: #1a1f27;
+    --card-bg-selected: #1b2a3d;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --card-shadow-lift: 0 2px 8px rgba(0, 0, 0, 0.5);
+    --card-shadow-selected: 0 0 0 2px rgba(110, 163, 216, 0.32), 0 10px 24px rgba(0, 0, 0, 0.55);
+    --card-ring: 0 0 0 2px rgba(208, 135, 0, 0.38);
+
+    /* 淡底黑字 → 深底浅字：色相不变，底压深、字提亮 */
+    --us-bg: #17263a;
+    --us-fg-link: #93c5fd;
+    --us-badge-bg: #24405f;
+    --us-badge-bg-done: #2b4a76;
+    --us-badge-fg: #93c5fd;
+
+    --issue-bg: #143020;
+    --issue-fg-link: #86efac;
+    --issue-badge-bg: #14532d;
+    --issue-badge-bg-done: #1a5f38;
+    --issue-badge-fg: #86efac;
+
+    /* 类型标签是 Gitea 的实色，不随主题翻；文字色按对比度选，两套一致 */
+    --label-bug-bg: #e11d21;
+    --label-bug-fg: #ffffff;
+    --label-info-bg: #009800;
+    --label-info-fg: #ffffff;
+    --label-req-bg: #207de5;
+    --label-req-fg: #ffffff;
+    --label-notes-bg: #fbca04;
+    --label-notes-fg: #000000;
+    --label-supt-bg: #5319e7;
+    --label-supt-fg: #ffffff;
+
+    --badge-paused-bg: #4a1d1a;
+    --badge-paused-fg: #f08a80;
+    --badge-adjusted-bg: #4a3a12;
+    --badge-adjusted-fg: #e0a33e;
+    --badge-active-bg: #16402a;
+    --badge-active-fg: #6cc99a;
+    --badge-blocked-bg: #4a1d1a;
+    --badge-blocked-fg: #f08a80;
+
+    --warn-fg: #e0a33e;
+    --hit-bg: #5c4a10;
+    --mark-bg: #7a5a10;
+    --fold-bar: #8a94a6;
+    --prod-unknown: #9aa3b2;
+    --pill-bg: #b45309;
+    --pill-fg: #ffffff;
+    --on-accent: #10141a;
+    --on-strong: #10141a;
+
+    --canvas-dot: #2b323d;
+    --edge-stroke: #5f6c7d;
+    --edge-stroke-active: #6ea3d8;
+    --minimap-node: #5f6c7d;
+    --minimap-node-active: #d08700;
+    --minimap-mask: rgba(20, 23, 29, 0.72);
+
+    /* 任务表：淡底深字 → 深底浅字（色相不变，只翻明暗） */
+    --task-head-bg: #222732;
+    --task-row-hover: #202630;
+    --task-detail-bg: #181c23;
+    --task-banner-bg: #4a3a12;
+    --task-banner-fg: #e0a33e;
+    --status-pending-bg: #2a303b;
+    --status-pending-fg: #c3cad6;
+    --status-running-bg: #16402a;
+    --status-running-fg: #6cc99a;
+    --status-paused-bg: #4a3a12;
+    --status-paused-fg: #e0a33e;
+    --status-blocked-bg: #4a1d1a;
+    --status-blocked-fg: #f08a80;
+    --status-closed-bg: #2a303b;
+    --status-closed-fg: #98a1b0;
+    --prio-p0-bg: #4a1d1a;
+    --prio-p0-fg: #f08a80;
+    --prio-p1-bg: #4a3a12;
+    --prio-p1-fg: #e0a33e;
+    --prio-p2-bg: #24344a;
+    --prio-p2-fg: #93c5fd;
+    --prio-p3-bg: #2a303b;
+    --prio-p3-fg: #c3cad6;
+    --tone-none-bg: #2a303b;
+    --tone-none-fg: #c3cad6;
+
+    /* 字号与主题无关，但 theme.test 要求深色 :root 覆盖浅色的每一个 token ——
+       两处保持完全一致。 */
+    --fs-2xs: 11px;
+    --fs-xs: 12px;
+    --fs-sm: 13px;
+    --fs-base: 14px;
+    --fs-md: 15px;
+    --fs-lg: 17px;
+    --fs-xl: 18px;
+  }
+}
+
+/*
+ * 只给读屏软件看的文字（视觉上不出现）。
+ *
+ * 用来给「只有一个数字/图标的控件」补上完整名字：
+ * 比如侧栏里的「67」其实是「关联 67 处」—— 光看数字不知道那是几。
+ *
+ * :focus-within / :active 让它「可聚焦时现身」——
+ * 跳转到隐藏内容的链接用它（跳过链接就是靠这个）。
+ */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  /* Linux 上 -apple-system / Segoe UI / PingFang / 雅黑 一个都没有，浏览器会
+     落到 fontconfig 的默认字体 —— Chrome 与 Firefox 认的不是同一款（Firefox 上
+     会换成另一种字形）。把 Linux 常见的无衬线中文字体显式写进来，两边就一致了。 */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC',
+    'Source Han Sans SC', 'WenQuanYi Micro Hei', sans-serif;
+  font-size: var(--fs-base);
+  line-height: 1.55;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---------- 顶栏 ---------- */
+
+.toolbar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+}
+
+/* ---------- tab 条 ---------- */
+
+/* 顶栏第二行：OKR 屏的 tab 条、任务屏的筛选条都套这个。
+   高度写死 —— 两屏第二行一样高，切屏时 banner 不会跳。 */
+.toolbar-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 33px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+}
+
+.tab-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px 6px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-base);
+  /* 行高钉住：14px 字号配 1.55 的继承行高会把 tab 撑到 34.7px，
+     超过 .toolbar-sub 固定的 33px —— 20 + 上下 padding 11 + 底边 2 = 33。 */
+  line-height: 20px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.is-active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+/* tab 标签现在放的是标题前缀，不是编号，所以不用等宽字体了 */
+.tab-title {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 命中数：不标出来的话，"搜不到"和"在别的 tab 里"分不清 */
+.tab-hits {
+  min-width: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  text-align: center;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.toolbar-brand {
+  font-size: var(--fs-xl);
+  /* 钉住行高：品牌字变大后别把顶栏第一行撑高 */
+  line-height: 1.2;
+}
+
+/* 品牌标志（「日轨」：黑日盘 + 一道斜穿的轨道）。
+   图片本身是黑墨 + 透明底，这里拿它当遮罩、底色取 currentColor ——
+   深色模式下字翻成浅色，标志跟着翻，不用另备一张反色图。
+   URL 由 Toolbar.tsx 经 --logo-mark 传进来（跟着 BASE_URL 走）。 */
+.toolbar-brand::before {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 18px;
+  margin-right: 7px;
+  /* 图形本身约 1.37:1，18px 高时宽约 24.7px；contain 不会拉变形 */
+  vertical-align: -2px;
+  background: currentColor;
+  -webkit-mask: var(--logo-mark) center / contain no-repeat;
+  mask: var(--logo-mark) center / contain no-repeat;
+}
+
+/* ---------- 画布 / 任务表 的切换 ----------
+   分段开关：两段是同一个东西（"在看什么"），不是两个按钮并排。 */
+.view-switch {
+  display: inline-flex;
+  align-self: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--surface-hover);
+}
+
+.view-switch button {
+  padding: 2px 9px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-base);
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.view-switch button:hover {
+  color: var(--text);
+}
+
+.view-switch button.is-active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.toolbar-stat {
+  font-size: var(--fs-base);
+  color: var(--text-dim);
+  white-space: nowrap;
+  /* 任务屏是「显示/总数」，筛选时数字位数会变；等宽数字免得后面的文字跟着抖 */
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* ---------- 登录（顶栏最右端，见 components/AuthControl.tsx） ---------- */
+
+.auth-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 触发器：头像 + 名字 + ▾。跟旁边那排图标同高，宽度只占名字那么多 */
+.auth-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* 名字再长也不许把顶栏撑开：截断 */
+  max-width: 12em;
+}
+
+.auth-avatar {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.auth-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-chev {
+  display: block;
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: transform 0.12s ease;
+}
+
+.auth-chev.is-open {
+  transform: rotate(180deg);
+}
+
+.auth-kind {
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.auth-kind-admin {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.auth-kind-dev {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.auth-login {
+  text-decoration: none;
+}
+
+/* 下拉：fixed 定位（位置由 AuthControl 按按钮算），这里只是兜底 */
+.auth-menu {
+  position: absolute;
+  z-index: 200;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.16);
+  font-size: var(--fs-sm);
+}
+
+.auth-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 6px 6px;
+}
+
+.auth-menu-id {
+  min-width: 0;
+}
+
+.auth-menu-name {
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-menu-sub {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-menu-info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 0;
+  padding: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.auth-menu-info dt {
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.auth-menu-info dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.auth-menu-logout {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.auth-menu-logout:hover {
+  background: var(--surface-hover);
+}
+
+/* 顶栏右端只画图标的按钮（快捷键、Gitea）。
+   跟旁边的文字按钮同高（24px）同框，只是里面换成图标 —— 一排下来是一套语言。 */
+.toolbar-icon {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  line-height: 0;
+}
+
+.toolbar-icon svg,
+.toolbar-icon img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+/* ---------- 搜索 ---------- */
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* 宽度由里面的输入框定（300px），整条不再去抢剩余空间。
+     OKR 屏一搜索，右边会多出命中数 + 上/下/清空；若让整条固定 300px，
+     这些按钮只能把输入框挤窄，切到 Task 就看出两屏的搜索框不一样宽了。 */
+  flex: 0 1 auto;
+  /* flex 子项默认 min-width:auto 等于内容固有宽度，窗口变窄时不会跟着收，
+     Firefox 下搜索框就会压到右边那排按钮上 */
+  min-width: 0;
+  /* 搜索框靠右：和右边那排图标贴在一起，左边留白全给标题区。
+     把 auto 边距放在这里（而不是 .toolbar-right）—— 两个都写会把
+     剩余空间平分，搜索框就落在中间偏右了。 */
+  margin-left: auto;
+}
+
+/* 搜索框钉在 24px：跟旁边那排图标按钮同高。
+   不钉的话它按继承的 1.55 行高算，比图标高几像素 ——
+   而它只在 OKR 屏出现，顶栏就会跟着高几像素，切到 Task 再跳回来。 */
+.input-search {
+  /* 固定 300px（不参与收缩）：两屏的搜索框永远一样宽。
+     OKR 屏搜索时多出来的命中数 / 上 / 下 / 清空只让外层容器变宽
+     （整条向左延伸），不会把输入框挤窄 —— 否则切到 Task 就能看出两边宽度不同。 */
+  flex: 0 0 300px;
+  min-width: 0;
+  height: 24px;
+  padding: 2px 7px;
+  line-height: 16px;
+}
+
+/* 窗口窄到放不下时再允许收窄，别让搜索框压到右边那排图标 / 按钮上。
+   1200px 起收：任务屏第二行右侧有「提需求 / 提 Bug / 同步」，更早触发。 */
+@media (max-width: 1200px) {
+  .input-search { flex-shrink: 1; }
+}
+
+.search-count {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* ---------- 主体 ---------- */
+
+.app-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.canvas-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-dim);
+}
+
+.canvas-error {
+  color: var(--danger);
+}
+
+/* ---------- 按钮 / 表单 ---------- */
+
+.btn-primary,
+.btn-danger,
+.btn-danger-outline,
+.btn-ghost {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  /* 行高写死：按钮里带符号（比如 ↻）时，那个字形来自 fallback 字体，
+     行盒比汉字高一档，按钮就会比别人高 2px —— 一排按钮高度不齐，
+     比字号差半号还难看。 */
+  line-height: 16px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-strong);
+}
+
+.btn-danger-outline {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn-ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-ghost.btn-danger {
+  color: var(--danger);
+  border-color: transparent;
+  background: transparent;
+}
+
+.btn-ghost.btn-danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn-link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0 0 0 6px;
+  font-size: inherit;
+  text-decoration: underline;
+}
+
+.input {
+  width: 100%;
+  padding: 4px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-base);
+  resize: vertical;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.input-sm {
+  font-size: var(--fs-sm);
+  padding: 2px 6px;
+}
+
+/* ---------- 保存状态 ---------- */
+
+.save-state {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.save-saving { color: var(--accent); }
+.save-saved { color: var(--ok); }
+.save-error { color: var(--danger); }
+
+/* ---------- 编辑抽屉 ---------- */
+
+.edit-panel {
+  position: relative; /* .panel-resizer 绝对定位的参照 */
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  /* 宽度由 uiStore 的 panelWidth 驱动，写在 <aside> 的内联 style 上。
+     这里的 360px 只是没有内联值时的兜底。 */
+  width: 360px;
+}
+
+/* 左缘的拖拽把手：命中区比那条线宽，细线只是它的可视部分。
+   骑在 border-left 上，左右各吃一点，指针不必压得那么准。 */
+.panel-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none; /* 触屏上别让拖动变成滚动 */
+  background: none;
+  z-index: 2;
+}
+
+.panel-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: transparent;
+  transition: background 120ms;
+}
+
+/* 悬停 / 聚焦 / 正在拖，三种状态都用强调色画那条线 */
+.panel-resizer:hover::after,
+.panel-resizer:focus-visible::after,
+.panel-resizer[data-dragging]::after {
+  background: var(--accent);
+}
+
+.panel-resizer:focus-visible {
+  outline: none; /* 聚焦提示由 ::after 那条线承担 */
+}
+
+/* 面板上不再留顶栏：内容直接顶到边，跟左侧产品栏一样。
+   原来那条横栏只装得下几个小按钮，右上角一空出来就只剩一条边线。 */
+.edit-panel-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 底部边缘的收起按钮：跟左侧产品栏的 .pr-collapse 一个路子。
+   两边侧栏用同一种手势（收起在底边），肌肉记忆不用重建。 */
+.panel-collapse {
+  flex: none;
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-md);
+  line-height: 1;
+  padding: 7px 0;
+}
+
+.panel-collapse:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.edit-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 14px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* 小节靠小字标题 + 留白分区，不画分隔线 */
+.panel-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-section-head h4 {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.panel-hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+/* 块内的输入框平时不画框，直接透出块底色；聚焦才变成卡片色 + 描边。
+   一屏能少十几条边，注意力也就落在文字上而不是框上。 */
+.panel-ghost,
+.kr-owner-input {
+  border-color: transparent;
+  background: transparent;
+  resize: none;
+}
+
+.panel-ghost:focus,
+.kr-owner-input:focus {
+  background: var(--surface);
+  border-color: var(--accent);
+}
+
+/* 标题不在块里，直接坐在面板底色上，所以悬停要给点变化 */
+.panel-title {
+  padding: 4px 6px;
+  margin-left: -6px;
+  border-color: transparent;
+  background: transparent;
+  resize: none;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.panel-title:hover {
+  background: var(--bg);
+}
+
+.panel-title:focus {
+  background: var(--surface);
+  border-color: var(--accent);
+}
+
+.panel-status {
+  width: auto;
+  align-self: flex-start;
+}
+
+/* 状态选择器 + 工具条（「完成」按钮、保存状态）同一行：
+   状态本来就是小控件，它那一行右边空着，工具条搭个顺风车。 */
+.panel-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 增删按钮：常态半透明，鼠标进这一块才亮 */
+.panel-add,
+.panel-drop {
+  margin-left: auto;
+  opacity: 0.4;
+}
+
+.panel-section:hover .panel-add,
+.desc-item:hover .panel-drop,
+.kr-editor-item:hover .panel-drop,
+.kr-children li:hover .panel-drop,
+.panel-add:focus-visible,
+.panel-drop:focus-visible {
+  opacity: 1;
+}
+
+/* ---------- 描述 / KR 编辑 ----------
+   底色块代替边框：块本身就是"这是一个可编辑的整体"的提示 */
+
+.desc-item,
+.kr-editor-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+/* 引用块在编辑态留一道点线：一眼能看出「这段是备注，存回去会变成 `> 引用块`」——
+   不用文字说明它是哪种格式。 */
+.desc-item.is-quote {
+  border-left: 1px dotted var(--border);
+}
+
+.desc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.desc-head .input {
+  flex: 1;
+}
+
+.desc-label {
+  font-weight: 600;
+}
+
+/* 块里正文直接贴块内边距：不然会比 KR1 标签多缩进一个 .input 的 padding，
+   看着像错位。子项有自己的左缩进，不受这条影响。 */
+.kr-editor-item > .panel-ghost,
+.desc-item > .panel-ghost {
+  padding-left: 0;
+  padding-right: 2px;
+}
+
+.kr-editor-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kr-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kr-editor-no {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--accent);
+  flex: none;
+}
+
+.kr-owner-input {
+  width: 96px;
+}
+
+.kr-children {
+  margin: 0;
+  padding: 0 0 0 10px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 一条子项 = 一行输入框 + 删除按钮；更深一层的子项挂在它下面 */
+.kr-children li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: stretch;
+}
+
+.kr-child-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.kr-children .input {
+  flex: 1;
+  /* 单行输入框默认是把长文本硬切掉，加省略号才知道右边还有东西 */
+  text-overflow: ellipsis;
+}
+
+/* ---------- 负责人（@某人） ----------
+   卡面和详情面板共用一份：同一件事在两处长得一样，才认得出是同一个东西。
+   放在 global.css 而不是 OKRCard.css，是因为面板不引入卡片样式表。 */
+
+.kr-owner,
+.kr-owner-more {
+  flex: none;
+  align-self: flex-start;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* 负责人不铺色块，只用粗体蓝字。
+   人名本来就贴在 KR 正文末尾 —— 给它一块底色，反而把它从正文里抠出来，
+   看着像另一类信息（而不是正文的一部分）。
+   加粗 + 蓝已经足够认出它：蓝是这个界面里"是谁 / 有关联"的既有语义
+   （跟 .detail-kr-no、.kr-editor-no 同一套），深浅两套主题都跟着走。 */
+.kr-owner {
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* +N：只表示"还有人"，既不给底色也不跟负责人一个色 —— 它不是负责人本人 */
+.kr-owner-more {
+  background: transparent;
+  color: var(--text-dim);
+}
+
+/* ---------- 顶栏里的告警（取不到数据时） ---------- */
+
+.toolbar-warn {
+  color: var(--warn-fg);
+  cursor: help;
+}
+
+/* 取不到数据时的告警：点一下就重试。
+   刷新按钮拆掉之后，这里是唯一的重试入口（不然只能 F5 重来一遍）。
+   按钮自带的 UA 样式（边框、背景、字体）要去掉 —— 它在顶栏里只是段文字，
+   长得像旁边的统计、只是能点。 */
+.toolbar-stat-retry {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  /* 只接管字体名和字重，字号交给 .toolbar-stat。
+     注意别写 font: inherit —— 那是把**整套**字体属性都继承成父级的，
+     字号会跟着变成父级的值，跟旁边 .toolbar-stat 的统计对不上。 */
+  font-family: inherit;
+  font-weight: inherit;
+}
+
+.toolbar-stat-retry:hover {
+  text-decoration: underline;
+}
+
+/* ---------- 关联的用户故事（详情面板里那条 KR 下面） ---------- */
+
+.us-list {
+  margin: 0px 4px 0px;
+  padding: 7px 9px;
+  background: var(--us-bg);
+  border-radius: 0 6px 6px 0;
+}
+
+.us-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.us-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+/* 标识是个链接：点开就是用户故事系统上那一条 */
+.us-id {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  color: var(--us-fg-link);
+  text-decoration: none;
+}
+
+.us-id:hover {
+  text-decoration: underline;
+}
+
+.us-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.us-status,
+.us-owner {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  white-space: nowrap;
+  color: var(--us-badge-fg);
+  background: var(--us-badge-bg);
+}
+
+.us-status-done { color: var(--us-badge-fg); background: var(--us-badge-bg-done); }
+.us-status-wip  { color: var(--us-badge-fg); background: var(--us-badge-bg); }
+.us-status-blocked { color: var(--badge-blocked-fg); background: var(--badge-blocked-bg); }
+/* 「作废」：弱信息，不铺底 —— 靠删除线表明"这条不算了" */
+.us-status-dead { color: var(--text-dim); background: transparent; text-decoration: line-through; }
+
+/* ---------- 关联的 Gitea issue（详情面板里那条 KR 下面） ---------- */
+
+/* 跟用户故事那块一样的形状，换成淡绿底：两块挨着，一眼分得出哪个是哪个 */
+.issue-list {
+  margin: 4px 4px 0;
+  padding: 7px 9px;
+  background: var(--issue-bg);
+  border-radius: 0 6px 6px 0;
+}
+
+.issue-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.issue-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+/* 编号是个链接：点开就是 Gitea 上那一条 */
+.issue-id {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  color: var(--issue-fg-link);
+  text-decoration: none;
+}
+
+.issue-id:hover {
+  text-decoration: underline;
+}
+
+.issue-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 指派人：跟着 issue 一族的绿走（深绿字，不铺底 —— 一行里已经有状态徽标了） */
+.issue-assignee {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--issue-fg-link);
+  white-space: nowrap;
+}
+
+.issue-status {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  white-space: nowrap;
+  color: var(--issue-badge-fg);
+  background: var(--issue-badge-bg);
+}
+
+/* 跟卡面那枚 issue 徽标一个路子：淡绿底黑字，关了的绿沉一点 */
+.issue-status-open { color: var(--issue-badge-fg); background: var(--issue-badge-bg); }
+.issue-status-closed { color: var(--issue-badge-fg); background: var(--issue-badge-bg-done); }
+/* Gitea 上查不到这个编号：写错了或者被删了，得让人看见 */
+.issue-status-missing { color: var(--badge-blocked-fg); background: var(--badge-blocked-bg); }
+
+/* ---------- 只读详情（双击卡片打开的那一面） ---------- */
+
+/* 和编辑态共用 .edit-panel 外壳，内容区自己一份：
+   详情是"读"，不该有编辑态那套底色块和 hover 露出的删除按钮 */
+.detail-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 14px 28px;
+  display: flex;
+  flex-direction: column;
+  /* 12px：标题/描述/KR 三块之间的呼吸。KR 那块自带左边线和行间距，
+     留 18px 会让「O 标题」和「KR」看着像两截不相干的东西。 */
+  gap: 12px;
+}
+
+.detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.detail-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.detail-title {
+  margin: -6px 0 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+/* 状态色块跟着卡片的走，靠 margin-left:auto 顶到右侧 */
+.detail-badge {
+  margin-left: auto;
+  margin-top: -4px;
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* 「它承诺了什么」那一块：离上一段留点空。
+   原来隔在中间的是一道 5px 的粗横线（+ 10px 下边距）—— 线拿掉了，
+   但它撑出来的节奏要留着，不然备注和 KR1 挤成一片。 */
+.detail-kr-block {
+  margin-top: 14px;
+}
+
+/* 描述/KR 正文保留换行：源文件里就是多行，挤成一行会丢结构。
+   overflow-wrap 是补 pre-wrap 的短板：pre-wrap 只按源文件里的换行断行，
+   一整行超长的 URL 照样顶出一根横向滚动条（面板宽度可调之后尤其明显）。 */
+.detail-desc {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: 1.65;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 备注（O 里的 `>` 引用块） ----------
+
+   备注是**补充说明**，KR 才是这个 O 的结论 —— 两者不能看着像。
+
+   所以备注这边不画竖线、不铺底色（KR 是 3px 实心竖线 + 自己的色块）：
+   整块压成灰字、小一号，再往里缩一格，靠**排版**跟 KR 分开，
+   不靠边框 —— 再加一道线，它就成了「另一种 KR」。 */
+.note {
+  /* 整块往里缩一格，跟 KR 的正文错开半格 —— 层级一眼就分出来了。
+     左边不画线：线是 KR 的记号，备注再画一道就成了「另一种 KR」。 */
+  margin: 0 0 0 10px;
+  padding: 1px 0 1px 5px;
+  color: var(--text-dim);
+  font-size: var(--fs-base);
+  line-height: 1.7;
+}
+
+/* 小标题（`关键原则` / `本周期聚焦`）：跟着整块一起灰。
+   给它单独配个深色的话，它就成了另一段正文的标题 —— 跟下面的 KR 撞脸。 */
+.note-label {
+  font-weight: 600;
+}
+
+.note-line {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 列表：源文件里 `- ` 开头的一律是条目，缩进深的挂在前一条底下 */
+.note-list {
+  margin: 3px 0 0;
+  padding-left: 16px;
+  list-style: disc;
+}
+
+.note-list .note-list {
+  margin-top: 1px;
+}
+
+.note-list li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 圆点跟 KR 子项一样大、一样色：两处的小圆点得是同一种东西 */
+.note-list li::marker {
+  color: var(--text-dim);
+  font-size: var(--fs-base);
+}
+
+.note-link {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.detail-krs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detail-kr {
+  padding-left: 9px;
+  border-left: 3px solid var(--border);
+}
+
+.detail-kr-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.detail-kr-no {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.detail-kr-text {
+  margin: 3px 0 0;
+  font-size: var(--fs-base);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.detail-kr-children {
+  margin: 4px 0 0;
+  /* 20px：标记框在内容框外面，子项正文的起点得跟以前那个
+     `12px 内边距 + 圆点 + 5px 间距` 落在同一条竖线上（缩进不许偷偷变浅）。 */
+  padding: 0 0 0 20px;
+  list-style: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+/* 圆点原来是一个 `·`（中点字符）—— 那是排版用的字符，11.5px 下就剩个针尖。
+   换成正经的圆点标记，字号也单独放大一档。
+   顺带的好处：标记框在内容框外面，子项折行跟正文对齐（`::before` 做不到）。 */
+.detail-kr-children li::marker {
+  color: var(--text-dim);
+  font-size: var(--fs-base);
+}
+
+/* ---------- 快捷键面板（?） ---------- */
+
+/* 遮罩压住整屏但不吃事件以外的任何东西，点它 = 关闭 */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(16, 22, 34, 0.42);
+  backdrop-filter: blur(1.5px);
+}
+
+.modal-card {
+  width: min(620px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 18px 22px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 18px 48px rgba(16, 24, 40, 0.28);
+}
+
+.modal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.modal-head h3 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.modal-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.shortcut-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 26px;
+}
+
+/* 「通用」不分左右手、两屏都管用：占满一行，别挤在某一列下面 */
+.shortcut-group-wide {
+  grid-column: 1 / -1;
+}
+
+.shortcut-group h4 {
+  margin: 0 0 5px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.shortcut-group dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* 每行：键位固定一列宽，说明文字跟它对齐 —— 视线不用在两列之间来回跳 */
+.shortcut-row {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.shortcut-row dt {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.shortcut-row dd {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+/* 一组键（"a / A" 是两组，中间那个 / 只是分隔） */
+.shortcut-keyset {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.shortcut-keyset + .shortcut-keyset {
+  margin-left: 4px;
+}
+
+.shortcut-keyset i {
+  font-style: normal;
+  color: var(--text-dim);
+}
+
+.modal-card kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  text-align: center;
+  color: var(--text);
+}
+
+.modal-foot {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+/* ---------- 「数据信息」 ---------- */
+
+/* 一行一份数据：左边是什么、它管什么，右边是哪一版 */
+.about-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 一份数据 = 一块（行 + 可能有的补充内容）。分隔线在块之间，不在行之间 ——
+   行下面挂了东西的话，分隔线得跟着往下挪。 */
+.about-block {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-block:last-child {
+  border-bottom: 0;
+}
+
+.about-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  align-items: baseline;
+}
+
+.about-name {
+  display: block;
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+
+.about-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+/* 右边：时间靠右对齐，三行之间不用来回找 */
+.about-when {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.about-time {
+  display: block;
+  font-size: var(--fs-sm);
+  /* 时间戳对齐：几行的时间戳小数点该在一条竖线上 */
+  font-variant-numeric: tabular-nums;
+}
+
+.about-ago {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+/* 没取到：跟顶栏那个告警一个颜色 */
+.about-none {
+  font-size: var(--fs-sm);
+  color: var(--warn-fg);
+}
+
+/* 用户故事那一行下面的关联情况 */
+.about-us {
+  margin-top: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.about-us-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+/* 「看这 N 条」：一个动作，但别长成个大按钮 —— 它就一行小字里的一小块 */
+.about-toggle {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.about-toggle:hover {
+  text-decoration: underline;
+}
+
+/* 没关联到任何 KR 的用户故事：清单限高，长了在里面滚 ——
+   免得一张遮罩被它撑到比屏幕还高。 */
+.about-unlinked {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.about-unlinked li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.about-unlinked li:last-child {
+  border-bottom: 0;
+}
+
+/* OKR.md 里引用了 CSV 里没有的标识 —— 跟顶栏那个告警一个颜色 */
+.about-warn {
+  margin: 8px 0 0;
+  color: var(--warn-fg);
+  font-size: var(--fs-xs);
+}
+
+/* 窄屏（投影/竖屏平板）两列会挤成一团，退回单列 */
+@media (max-width: 560px) {
+  .shortcut-groups {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- 提示 ---------- */
+
+.toasts {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.toast {
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-size: var(--fs-sm);
+  color: var(--on-strong);
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(16, 24, 40, 0.2);
+}
+
+/* 中性的那枚：底色在两套主题里都是深灰，用白字 */
+.toast-info { background: #4b5563; color: #ffffff; }
+.toast-success { background: var(--ok); }
+.toast-error { background: var(--danger); }
+
+/* ---------- React Flow 微调 ---------- */
+
+/*
+ * 画布上的装饰色（网格点、连线、缩略图）原来是在 JS 里写死的浅色值：
+ * 缩略图那层遮罩是 rgba(240,242,246,.7) —— 深色模式下就是一块白纱。
+ * 全交给 CSS：React Flow 把这些颜色当 SVG 呈现属性写上去，
+ * 而呈现属性的优先级低于任何 CSS 规则，所以这里盖得住。
+ */
+.react-flow__background pattern circle {
+  fill: var(--canvas-dot);
+}
+
+/* 连线：默认一根细灰线 */
+.react-flow__edge-path {
+  stroke: var(--edge-stroke);
+  stroke-width: 1.4;
+}
+
+/*
+ * React Flow 自带一条「选中/聚焦的边画深灰 #555」的规则 ——
+ * 点一下连线就会触发，在深色画布上等于把线按灭。
+ * 这里先按主题色盖回去。
+ */
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge:focus .react-flow__edge-path,
+.react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke: var(--edge-stroke);
+  stroke-width: 1.4;
+}
+
+/* 选中那张卡的入边：加粗 + 强调色。
+   走动虚线只是"有动画"，颜色淡，在一片灰线里认不出是哪一条。 */
+.react-flow__edge.is-picked .react-flow__edge-path {
+  stroke: var(--edge-stroke-active);
+  stroke-width: 2.4;
+}
+
+.react-flow__controls button {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  fill: var(--text);
+}
+
+/* 最后一个按钮下面那条分隔线是"还有下一个按钮"的暗示，这里没有了 */
+.react-flow__controls button:last-child {
+  border-bottom: none;
+}
+
+.react-flow__minimap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+/* 缩略图里的小方块：默认灰，命中（搜索结果）的那个用橙色 */
+.react-flow__minimap-node {
+  fill: var(--minimap-node);
+}
+
+.react-flow__minimap-node.is-hit {
+  fill: var(--minimap-node-active);
+}
+
+/* 缩略图上盖住"视口之外"的那层纱 */
+.react-flow__minimap-mask {
+  fill: var(--minimap-mask);
+}
+
+/* 缩略图开关：开着的时候给个浅底，不然四个纯图标按钮里看不出哪个是"已开" */
+.react-flow__controls-button.minimap-toggle.is-on {
+  background: var(--accent-soft);
+}

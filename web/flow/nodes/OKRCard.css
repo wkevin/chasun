@@ -1,0 +1,320 @@
+/*
+ * 卡面。
+ *
+ * 颜色一律走 global.css 里的 --card-* token（那边有两套：浅色 / 深色）。
+ * 这里原来自己定义了一套写死的浅色（--card-bg: #ffffff）——
+ * 深色模式下整张卡还是一张白纸，而卡面里走 token 的字（@负责人）翻了色，
+ * 淡蓝的字压在白底上，对比度只剩 2.7，基本看不见。
+ */
+.okr-card {
+  position: relative; /* 选中角标（.okr-card-tag）绝对定位的参照 */
+  width: 300px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  color: var(--card-fg);
+  cursor: pointer;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+
+.okr-card:hover {
+  border-color: var(--card-accent);
+}
+
+/* 「全部」tab 里的顶层卡是个入口，鼠标挂上去给个"能点进去"的提示 */
+.okr-card.is-overview {
+  cursor: pointer;
+}
+
+.okr-card.is-overview:hover {
+  box-shadow: var(--card-shadow-lift);
+}
+
+/* 层级不再靠左边框色带区分 —— 层级由树的连线表达就够了，
+   左边那一道粗蓝边只是又一份重复的信息，还把卡面的左边啃掉 3px。
+   （depth-0/1/2 这几个 class 还在：测试和脚本靠它们认层级。） */
+
+.okr-card.is-highlighted {
+  border-color: #d08700;
+  box-shadow: var(--card-ring);
+}
+
+.okr-card.is-collapsed {
+  background: var(--card-bg-collapsed);
+}
+
+/*
+ * 折叠着的卡（下面还藏着子目标）：**底边加重**。
+ *
+ * 卡的下边就是它跟子树连接的地方（子卡从底部正中往下长），那条线是折叠的
+ * 铰链 —— 展开时是平常的 1px 边框，收缩时变成一条更粗的线。
+ *
+ * 不用 border-bottom-width 画：那样卡会高 2px（高度是 auto 的），而且选中态
+ * 把 border-color 整圈换成强调蓝，选中的折叠卡底边就成了一条 3px 的蓝线 ——
+ * 折叠的信号又跟选中的强调色混上了。用伪元素画：盖住原来那条 1px 边框，
+ * 卡高不变（树上所有卡一样高），颜色固定成中性灰（不跟卡的状态走）。
+ *
+ * 为什么不用影子：选中态也用影子（把卡抬起来），两个状态挤在同一个视觉
+ * 通道里就分不清了。折叠是"结构"信号，选中是"交互"信号，各走各的。
+ */
+.okr-card.is-collapsed.has-children::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: -1px; /* 落在边框外沿，正好盖住那 1px */
+  height: 3px;
+  background: var(--fold-bar);
+  /* 跟着卡的圆角（10px 减去边框的 1px） */
+  border-radius: 0 0 9px 9px;
+}
+
+/* ---------- 选中 ----------
+   不用文字标注：卡面本来就克制，一行「已选中」压在上面比没标还吵。
+   改成三样无声的东西 ——
+     顶边一条强调色：从缩略尺寸也认得出是哪张（这是缩到能看全树时的关键）
+     底色偏蓝：斜着扫一眼也能认出来（折叠卡的冷白底一并换掉，否则会盖掉底色）
+     亮环 + 投影：把卡从邻居里抬起来
+   这一块必须排在 .is-collapsed 之后：两条规则同等 specificity，靠先后决定谁赢。 */
+.okr-card.is-selected {
+  border-color: var(--card-accent);
+  background: var(--card-bg-selected);
+  box-shadow: var(--card-shadow-selected);
+}
+
+/* 顶边那道色条。用 ::before 绝对定位而不是 border-top：border 会把卡撑高一截，
+   选中一下整棵树跟着重排，同层兄弟集体往下跳 —— 点一下就晃，比不标还糟。 */
+.okr-card.is-selected::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto -1px;
+  height: 3px;
+  border-radius: 10px 10px 0 0;
+  background: var(--card-accent);
+}
+
+
+.okr-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.okr-badge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+}
+
+.okr-badge-paused { background: var(--badge-paused-bg); color: var(--badge-paused-fg); }
+.okr-badge-adjusted { background: var(--badge-adjusted-bg); color: var(--badge-adjusted-fg); }
+.okr-badge-active { background: var(--badge-active-bg); color: var(--badge-active-fg); }
+
+.okr-title {
+  margin: 0 0 4px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--card-fg-strong);
+}
+
+.okr-krs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.okr-krs li {
+  display: flex;
+  gap: 5px;
+  padding: 1px 0;
+  font-size: var(--fs-sm);
+  color: var(--card-fg-dim);
+}
+
+/*
+ * 关联的用户故事：未完成/总数（如 3/7）。
+ *
+ * 待在正文末尾，和负责人一个位置 —— 所以它由 `krFit.ts` 一起给正文留位，
+ * 不会被 clamp 收掉（收掉就只剩个空位，比不显示还费解）。
+ *
+ * 为什么不做成绝对定位、塞进卡片右内边距那条缝：那条缝只有 12px，
+ * 「3/7」放不下；硬放进去就压到正文末尾的字。
+ */
+.kr-us-count {
+  flex: none;
+  align-self: flex-start;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  /* 淡蓝底黑字：跟 issue 徽标一个路子（淡底 + 黑字），只换色相 ——
+     卡面上带底色的两枚各占一个色相：蓝=用户故事、绿=Gitea issue，
+     一眼就知道手上那枚是什么。
+     负责人不占色相（粗体蓝字，见 global.css 的 .kr-owner）—— 蓝留给它。 */
+  background: var(--us-badge-bg);
+  color: var(--us-badge-fg);
+  /* 跟 KR 正文同一套字体：不另指定 font-family，继承卡片的无衬线。
+     字号/行高/内边距照着 `.kr-owner` 那份抄 —— inline 盒子的高度是按字体
+     内容区算的（不是 line-height），字号差一点就差 1px 高，
+     两个挨在一起的块就会一头高一头低，看着不协调。 */
+  font-size: var(--fs-xs);
+  line-height: 19px;
+  white-space: nowrap;
+}
+
+/* 全部做完时蓝得更沉一点：浅一点的蓝是"还在动"，深一点的蓝是"落地了" */
+.kr-us-count.is-done {
+  background: var(--us-badge-bg-done);
+}
+
+/* 关联的 Gitea issue：开着几个 / 一共几个。
+   跟用户故事那枚同一套语言（淡底 + 黑字 + 同样的字体），
+   只换色相 —— 绿是 Gitea 自己的颜色，一眼知道那枚是 issue。
+   格式也是 m/n：一个 issue 开着几个、一个关着几个，一行里就看得清。 */
+.kr-issue-count {
+  flex: none;
+  align-self: flex-start;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--issue-badge-bg);
+  color: var(--issue-badge-fg);
+  font-size: var(--fs-xs);
+  line-height: 19px;
+  white-space: nowrap;
+}
+
+/* 全关了时绿得更沉一点：跟用户故事那枚一个路子（还在动 vs 落地了） */
+.kr-issue-count.is-done {
+  background: var(--issue-badge-bg-done);
+}
+
+/*
+ * 搜索命中了这条 KR 上的**关联编号**时，把那个编号端出来。
+ *
+ * 平时不画 —— 卡面上只摆计数（`3/7`、`1/2`），编号在详情面板里。
+ * 但搜索是能搜编号的（搜 `ABC-1292` 要能找着那条 KR），搜到了却看不见
+ * 是哪个字命中的，等于没搜（见 utils/highlight.ts 那条"只搜看得见的字段"）。
+ * 所以命中时才把它摆到那一行末尾。
+ *
+ * 颜色沿用关联那一套色相：蓝=用户故事、绿=Gitea issue（跟两枚计数徽标一致）。
+ * 字用等宽 —— 它是个**编号**，不是个数；计数用比例字体就够，
+ * 一眼能分出「3/7 是计数」还是「ABC-1292 是编号」。
+ */
+.kr-ref-hit {
+  flex: none;
+  align-self: flex-start;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  line-height: 19px;
+  white-space: nowrap;
+}
+
+.kr-ref-hit.is-us {
+  background: var(--us-badge-bg);
+  color: var(--us-badge-fg);
+}
+
+.kr-ref-hit.is-issue {
+  background: var(--issue-badge-bg);
+  color: var(--issue-badge-fg);
+}
+
+/*
+ * 维度圆点：这条 KR 关联了哪些维度条目（KR 行末的 `[productions:P:P1.1]`、
+ * `[teams:platform]` …）。产品只是其中一个维度。
+ *
+ * **颜色就是全部信息**：色相说明是哪个条目，大小说明层级（顶层 / 版本/子项）——
+ * 所以点里不用再写字（8.5px 的字塞进 16px 的圆里必然被裁，而且会把圆撑成椭圆）。
+ *
+ * 颜色是**数据** —— 来自 `# dimensions` 段（按登记顺序取色系里的档位，
+ * 或文件里写死的），走内联样式。
+ *
+ * 排在徽标后面：徽标说的是「进度」，圆点说的是「归属」，归属在后面一层。
+ * 跟徽标一起排在正文末尾的同一个 inline 流里 —— 量尺（utils/krFit.ts）
+ * 用同一个 class 量出来的宽度就是画出来的宽度，圆点才不会被 clamp 收掉。
+ *
+ * `display: inline-block` 是必须的：`.kr-text` 是**行内流**（不是 flex 容器），
+ * 纯 inline 的元素不吃 width/height —— 那颗点会缩成 0 宽，什么都看不见。
+ */
+.kr-prod,
+.kr-dim {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-left: 4px;
+  border-radius: 50%;
+  /* 与文字基线对齐（徽标是 16px 高的行内盒，点比它小一号，居中刚好） */
+  vertical-align: middle;
+  /* 上色由内联样式给；这里兜一个中性灰 —— 样式没到位时是个洞不好看 */
+  background: var(--prod-unknown);
+}
+
+/* 子条目/版本圆点（`[productions:P:P1.1]`）：比顶层条目小一号 —— 颜色相同，只靠大小分层 */
+.kr-prod.is-version,
+.kr-dim.is-sub {
+  width: 7px;
+  height: 7px;
+}
+
+.okr-krs li.kr-hit {
+  background: var(--hit-bg);
+  border-radius: 3px;
+}
+
+.kr-no {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  color: var(--card-fg-mute);
+  padding-top: 1px;
+}
+
+.kr-text {
+  /*
+   * 行数上限是**逐条 KR** 给的（内联样式），不是一个全局值 ——
+   * 卡面按行数预算把 m 行分给各条 KR，每条分到的行数不一样。
+   * 分配规则见 shared/krBudget.ts，样式见 OKRCard.tsx 的 clampStyle()。
+   *
+   * 这里只管"怎么折"：多行盒子 + 超出裁掉 + 长串能断行。
+   */
+  flex: 1 1 auto;
+  /* flex 子项的 min-width 默认是 auto，一段不可断的长串就能把它顶宽 —— 收掉 */
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* 英文/URL 这类没有换行点的长串得能断开，否则一行就把卡撑宽 */
+  overflow-wrap: anywhere;
+}
+
+/* .kr-owner（负责人）定义在 global.css —— 卡面和详情面板共用一份。
+   卡面上它排在正文末尾**同一个 inline 流里**，不是 flex 兄弟节点：
+   当兄弟节点会从每一行都扣 30~60px（正文 231 → 133px），整段被压成细条。
+   代价是正文得给最后一行腾出它的位置，那段裁剪在 utils/krFit.ts 里量。
+   这里不给它留 margin —— 元素自己的 padding 已经把人名和正文分开，
+   卡面的横向空间是按像素算的（正文每行能多放两个字就多放两个字）。 */
+
+.okr-card mark {
+  background: var(--mark-bg);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.okr-handle {
+  width: 6px;
+  height: 6px;
+  border: none;
+  background: #c3cad6;
+}

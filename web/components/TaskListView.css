@@ -1,0 +1,1071 @@
+/*
+ * 任务表。
+ *
+ * 颜色一律走 global.css 的 token（浅色一套、深色一套）—— 这里只写结构和间距。
+ * 药丸的底色由 class（status-* / prio-* / diff-*）决定，token 在 global.css 里成对定义。
+ */
+
+.task-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+
+/* ---------- 顶栏第二行（任务屏）：字段筛选 + 同步 ----------
+   有限值的列直接摊成一排 chips，点一下就筛。挤不下就横向滚 ——
+   第二行是固定高度的，chips 不能折行把 banner 撑高。 */
+.task-bar {
+  gap: 12px;
+}
+
+.task-bar-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.task-bar-filters::-webkit-scrollbar {
+  display: none;
+}
+
+/* 每组是一个浅色胶囊托盘：标签 + 值都收在同一个底上，
+   一眼看出「哪几个值属于同一个字段」，不再是一长串散落的文字。 */
+.task-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 24px;
+  padding: 0 2px 0 8px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+}
+
+.task-filter-group-label {
+  margin-right: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-filter-group-label:hover {
+  color: var(--accent);
+}
+
+.task-filter-chip {
+  height: 20px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-base);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-filter-chip:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.task-filter-chip.is-active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+/* 类型 chips 用跟表格标签同一套色相；选中时仍走上面的强调态，
+   所以带上 :not(.is-active)。未登记的标签没有 class，保持中性。 */
+.task-filter-group-labels .task-filter-chip {
+  /* 跟表格里的 .task-label 同形：小矩形、12px，而不是药丸 */
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+}
+
+.task-filter-chip.label-bug:not(.is-active) {
+  background: var(--label-bug-bg);
+  color: var(--label-bug-fg);
+}
+.task-filter-chip.label-info:not(.is-active) {
+  background: var(--label-info-bg);
+  color: var(--label-info-fg);
+}
+.task-filter-chip.label-req:not(.is-active) {
+  background: var(--label-req-bg);
+  color: var(--label-req-fg);
+}
+.task-filter-chip.label-notes:not(.is-active) {
+  background: var(--label-notes-bg);
+  color: var(--label-notes-fg);
+}
+.task-filter-chip.label-supt:not(.is-active) {
+  background: var(--label-supt-bg);
+  color: var(--label-supt-fg);
+}
+
+.task-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+}
+
+.task-bar-actions .btn-ghost {
+  font-size: var(--fs-base);
+  line-height: 17px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+/* 选择器带上 .btn-ghost：global.css 在打包后排在组件样式之后，
+   单类名会被 `.btn-ghost` 的 13px 盖回去（同权重、后写的赢）。 */
+.task-bar-sync.btn-ghost {
+  flex: none;
+  /* 跟筛选条、表格正文同一档：顶栏不该比内容还小 */
+  font-size: var(--fs-base);
+  line-height: 17px;
+}
+
+/* 负责人：跟别的字段同一个托盘，只是值没有全集，得用下拉 */
+.task-filter-wrap {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 2px 0 8px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+}
+
+.task-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-base);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 胶囊里第一个 span 是列名：和别的组一样加粗 */
+.task-filter-pill > span:first-child {
+  color: var(--text);
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+
+.task-filter-pill:hover,
+.task-filter-pill[aria-expanded="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.task-filter-pill.is-active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.task-filter-pill-value {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-filter-chev {
+  font-size: var(--fs-2xs);
+  opacity: 0.6;
+  transition: transform 0.12s ease;
+}
+
+.task-filter-chev.is-open {
+  transform: rotate(180deg);
+}
+
+/* 下拉是 fixed 定位（见 TaskBar），这里的 top / left 只是兜底 */
+.task-filter-dropdown {
+  position: absolute;
+  z-index: 200;
+  min-width: 150px;
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.16);
+}
+
+.task-filter-dropdown button {
+  display: block;
+  width: 100%;
+  padding: 5px 12px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-base);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-filter-dropdown button:hover {
+  background: var(--surface-hover);
+}
+
+.task-filter-dropdown button.is-active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.task-banner {
+  margin: 10px 22px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--task-banner-bg);
+  color: var(--task-banner-fg);
+  font-size: var(--fs-base);
+}
+
+.task-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 17px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.task-chip:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.task-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.task-chip-n {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+
+
+/* ---------- 表 ---------- */
+
+/* 表格铺满内容区：不套边框/圆角，也不留外边距 ——
+   原来那圈 border + 22px 左右、20px 下边距，让表格像一张浮在灰底上的卡片，
+   左右下三周各空一条，表头和行反而不贴边。 */
+.task-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+}
+
+.task-table {
+  width: 100%;
+  /* 列宽跟着内容走：非标题列只占内容需要的宽度，标题列吃剩下的空间。
+     窗口窄到放不下时整张表横向滚（task-table-wrap 的 overflow: auto），
+     而不是把标题压没。 */
+  table-layout: auto;
+  min-width: 1000px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fs-base);
+}
+
+.task-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--task-head-bg);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.task-table tbody td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.task-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* 整行可点：点空白处就开 / 收详情（行里的控件自己会盖掉这个指针） */
+.task-row { cursor: pointer; }
+
+.task-row:hover > td {
+  background: var(--task-row-hover);
+}
+
+.task-row.is-open > td {
+  background: var(--task-row-hover);
+}
+
+/* 悬停 / 展开的行：左沿一条 2px 强调条。比「标题变色 + 下划线」稳：
+   那套是链接的老样式，而且整行本来就能点，单给标题加反馈反而显得多余。 */
+.task-row:hover > td:first-child,
+.task-row.is-open > td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* 悬停 / 展开的那条：整行能加粗的都加粗（标题 / 编号 / 人 / 时间 / 下拉 / 标签
+   都跟着继承）—— 鼠标扫过去就能看出这行是「活的」。
+
+   但不能用 font-weight：真加粗会改字宽，表格是 auto 布局，列宽跟着内容走，
+   鼠标扫过整张表就会抖。改用 text-shadow 描一层当前色 —— 视觉上变粗，
+   阴影不参与排版，列宽纹丝不动。 */
+.task-row:hover > td,
+.task-row.is-open > td,
+.task-row.is-selected > td {
+  text-shadow: 0.4px 0 0 currentColor;
+}
+
+/* 键盘停着的那一行（j/k / ↑↓）：淡蓝底 + 比悬停粗一档的左沿。
+   `is-open` 说的是「详情开着」，`is-selected` 说的是「键盘在这儿」—— 两件事分开画，
+   所以一条开着详情的行被 j 扫过时，看得出现在停在哪。 */
+.task-row.is-selected > td {
+  background: var(--accent-soft);
+}
+
+.task-row.is-selected > td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* 关掉的任务：整行压暗 —— 它是"做完了的"，不是"没看见的" */
+.task-row.is-closed .task-title,
+.task-row.is-closed .col-num a {
+  color: var(--text-dim);
+}
+
+.task-sort {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.task-sort:hover,
+.task-sort.is-active {
+  color: var(--text);
+}
+
+.task-sort-arrow {
+  min-width: 9px;
+  color: var(--accent);
+}
+
+/* 不参与排序的列头（标题）：跟可排序的列头同高、同内边距，只是没有箭头、不可点。
+   选择器要压过 `.task-table thead th { padding: 0 }` 那条，所以带上祖先。 */
+.task-table thead th.task-th-static {
+  padding: 7px 10px;
+}
+
+/* 非标题列收缩到内容的最小宽度（`width: 1%` 是让 auto 布局按内容收的写法），
+   标题列用 100% 把剩余空间全部吃掉。窗口越宽，多出来的宽度都给标题。 */
+.task-table thead th:not(.col-title) { width: 1%; }
+.task-table thead th.col-title { width: 100%; }
+
+.col-num a {
+  color: var(--issue-fg-link);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+.col-num a:hover { text-decoration: underline; }
+
+/* 标题就是普通文字：点整行（含这里）都能开 / 收详情，这里只负责
+   最多两行、放不下就裁掉。悬停反馈由整行给（见上面的强调条）。 */
+.task-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.45;
+}
+
+/* 关联 OKR：一串小标签，跟类型那一列一样一行放不下就裁掉 */
+.task-okrs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  overflow: hidden;
+}
+
+/* 类型 / 关联 OKR 不排序，没有 SortTh 里的按钮撑内边距 —— 自己补上和别列一致的距离 */
+.task-table thead th.col-labels,
+.task-table thead th.col-okr { padding: 7px 10px; }
+
+/* 类型列居中：表头按钮和行内标签都跟着居中 */
+.task-table thead th.col-labels,
+.task-table tbody td.col-labels { text-align: center; }
+.task-table thead th.col-labels .task-sort { justify-content: center; }
+.col-labels .task-labels { justify-content: center; }
+
+/* 类型（Gitea label）跟其他字段一样占一格：一行放不下就裁掉，悬停看全量 */
+.task-labels {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  overflow: hidden;
+}
+
+.col-labels .task-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-label {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  /* 底 + 字成对：text-dim 压在 surface-hover 上只有 4.16，达不到 4.5 */
+  background: var(--tone-none-bg);
+  color: var(--tone-none-fg);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* 登记过的类型用 Gitea 标签自己的色；没登记的保持中性底 */
+.task-label.label-bug {
+  background: var(--label-bug-bg);
+  color: var(--label-bug-fg);
+}
+.task-label.label-info {
+  background: var(--label-info-bg);
+  color: var(--label-info-fg);
+}
+.task-label.label-req {
+  background: var(--label-req-bg);
+  color: var(--label-req-fg);
+}
+.task-label.label-notes {
+  background: var(--label-notes-bg);
+  color: var(--label-notes-fg);
+}
+.task-label.label-supt {
+  background: var(--label-supt-bg);
+  color: var(--label-supt-fg);
+}
+
+.task-label.is-more { opacity: 0.7; }
+
+/* 创建人 / 负责人两列：宽度由表头的 .col-author / .col-assignee 定，
+   这里只负责把过长的名字裁成省略号 */
+.col-person {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.col-updated {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.task-dim { color: var(--text-dim); }
+
+/* ---------- 药丸 / 下拉 ---------- */
+
+.task-pill,
+.task-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.task-select {
+  max-width: 110px;
+  color: var(--text);
+  font-family: inherit;
+  /* 字重 / 阴影都跟着格子走：浏览器给 select 的默认是 400、阴影也不继承，
+     不写死的话展开那行的「伪加粗」它不跟 */
+  font-weight: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+
+.task-select:disabled { opacity: 0.55; cursor: default; }
+.task-select:hover:not(:disabled) { border-color: var(--accent); }
+
+.task-pill-sub { opacity: 0.75; font-size: var(--fs-xs); }
+
+/* 底 + 字成对：浅色淡底深字，深色深底浅字（token 一起翻） */
+.status-running { background: var(--status-running-bg); color: var(--status-running-fg); }
+.status-pending { background: var(--status-pending-bg); color: var(--status-pending-fg); }
+.status-paused { background: var(--status-paused-bg); color: var(--status-paused-fg); }
+.status-blocked { background: var(--status-blocked-bg); color: var(--status-blocked-fg); }
+.status-closed { background: var(--status-closed-bg); color: var(--status-closed-fg); }
+.status-auto { background: var(--tone-none-bg); color: var(--tone-none-fg); }
+
+.prio-P0 { background: var(--prio-p0-bg); color: var(--prio-p0-fg); }
+.prio-P1 { background: var(--prio-p1-bg); color: var(--prio-p1-fg); }
+.prio-P2 { background: var(--prio-p2-bg); color: var(--prio-p2-fg); }
+.prio-P3 { background: var(--prio-p3-bg); color: var(--prio-p3-fg); }
+.prio-auto { background: var(--tone-none-bg); color: var(--tone-none-fg); }
+
+.diff-S, .diff-M, .diff-L, .diff-XL, .diff-auto {
+  background: var(--tone-none-bg);
+  color: var(--tone-none-fg);
+}
+
+/* ---------- 产品 ---------- */
+
+.task-prods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.task-prod {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.task-prod-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.task-prod-picker { position: relative; }
+
+.task-prod-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 4px 1px 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.task-prod-summary::-webkit-details-marker { display: none; }
+.task-prod-summary:hover { border-color: var(--accent); }
+
+.task-prod-caret {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.task-prod-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  min-width: 170px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow-lift);
+}
+
+.task-prod-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.task-prod-option:hover { background: var(--surface-hover); }
+
+.task-prod-code { flex: 1; }
+
+.task-prod-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.task-prod-source { margin-left: auto; font-size: var(--fs-xs); }
+
+/* 维度列：一维一列，条目多时列也不会撑得太宽 */
+.task-table tbody td.col-prod {
+  max-width: 160px;
+}
+.task-table tbody td.col-prod .task-prods {
+  max-height: 4.6em;
+  overflow: hidden;
+}
+
+
+/* ---------- 键盘下拉（s / p 打开的状态 / 优先级） ---------- */
+
+/* 跟筛选器那个下拉一套长相：白底、圆角、一层影子。
+   位置用 fixed（写在 style 里）—— 表格里有 overflow，绝对定位会被裁掉。 */
+.task-field-menu {
+  position: fixed;
+  z-index: 210;
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.16);
+}
+
+.task-field-menu-item {
+  display: block;
+  width: 100%;
+  padding: 5px 12px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-base);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-field-menu-item:hover {
+  background: var(--surface-hover);
+}
+
+/* 方向键停在那一项上 */
+.task-field-menu-item.is-active {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--accent-soft);
+}
+
+/* ---------- 展开的详情 ---------- */
+
+.task-detail-row > td {
+  padding: 0 !important;
+  background: var(--task-detail-bg);
+  /* 详情在两张表行之间：上面的 sticky 表头盖不到它，但浮层（产品菜单）要能压过下一行 */
+  position: relative;
+  z-index: 1;
+}
+
+/* 详情两栏：左「写评论」（可写）、右「正文」（只读），各自是一张卡片 ——
+   跟 Gitea 的评论一样：顶上一条标题栏，内容放在卡片里。宽屏并排，窄屏上下。
+   「关联 OKR」表格里已有单独一列，「来自 Gitea 的事实」Gitea 上本来就有，都不再重复。
+
+   左边距跟「标题」那一格的 padding 一样（10px）：详情落在标题列里，左边缘和任务
+   标题对齐。别写死更大的缩进 —— # 列随编号位数变宽，写死了就对不上。 */
+.task-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px 16px 10px;
+}
+
+/* 卡片：标题栏 + 内容区。固定高度，两张卡一眼齐平；内容长了在卡里滚。 */
+.task-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 300px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+/* 标题栏跟表格表头同一套底色 —— 卡片和表格看起来是一家的。
+   左右分置：左边是卡片名（正文 / 写评论），右边的操作提示淡一档（见 .task-card-hint）。 */
+.task-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--task-head-bg);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* 标题栏右侧的键位提示（正文卡的「空格翻页」）：小一档、不加粗，别跟卡片名抢眼 */
+.task-card-hint {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+.task-card-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+}
+
+/* 正文卡：内容长了在内容区里滚 */
+.task-detail-main .task-card-body {
+  overflow: auto;
+}
+
+/* 窄屏（窗口放不下一千多像素的两栏）：正文**整个不显示** —— 一行里塞不下
+   「正文 + 评论」，硬排就是两边都挤成一窄条。这儿只留评论（要读正文点左边的
+   编号 #N 去 Gitea 看）。表格本身有 1000px 的最小宽度（横向滚），窗口比它窄时
+   这一格会被撑得比窗口还宽，所以评论卡再按窗口宽度收一下，「确定」别跑出屏幕。 */
+@media (max-width: 900px) {
+  .task-detail { grid-template-columns: minmax(0, 1fr); }
+
+  .task-detail-main { display: none; }
+
+  .task-comments { max-width: calc(100vw - 90px); }
+}
+
+/* 正文是**一份文档**，不是一个控件：卡片已经给了边框和底色，这里只管排版。 */
+.task-body {
+  font-size: var(--fs-base);
+  line-height: 1.8;
+  word-break: break-word;
+}
+
+/* 文档里的标题：跟正文之间留够气口（字号仍按 h3/h4/h5 那条梯子走） */
+.task-body .md-heading {
+  margin-top: 18px;
+}
+
+.task-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-ref {
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+.task-ref:hover { border-color: var(--accent); }
+.task-ref.is-static {
+  color: var(--text-dim);
+  cursor: default;
+}
+.task-ref.is-static:hover { border-color: var(--border); }
+
+/* 表格里的「关联 OKR」列：标签比详情里那份小一号，一行放不下就裁掉 */
+.col-okr .task-ref {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 6px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.col-okr .task-ref.is-more { opacity: 0.7; }
+
+/* ---------- 正文里的 markdown ----------
+   语法标记（`#` / `-` / `>` / ```）由 utils/taskMarkdown.ts 剥掉了，
+   这里只给结构留间距。颜色一律走 token。 */
+
+.task-md > :first-child { margin-top: 0; }
+.task-md > :last-child { margin-bottom: 0; }
+
+.md-para {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.md-heading {
+  margin: 12px 0 6px;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* 正文的标题不该盖过面板自己的「正文」：1–2 级只比正文大一号 */
+.task-md h3.md-heading { font-size: var(--fs-lg); }
+.task-md h4.md-heading { font-size: var(--fs-md); }
+.task-md h5.md-heading { font-size: var(--fs-base); }
+
+.md-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.md-list .md-list { margin: 2px 0 0; }
+
+.md-item { margin: 2px 0; }
+.md-item-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* 勾选框列表：圆点换成框，文字跟着框走；只读（正文是 Gitea 上的事实） */
+.md-list.is-task { padding-left: 2px; list-style: none; }
+.md-item.is-task { display: flex; align-items: baseline; flex-wrap: wrap; }
+.md-check {
+  flex: none;
+  margin: 0 6px 0 0;
+  vertical-align: text-bottom;
+  accent-color: var(--accent);
+}
+/* 勾选框项下面的子列表跟文字左对齐 */
+.md-item.is-task > .md-list { flex-basis: 100%; margin-left: 22px; }
+
+.md-quote {
+  margin: 0 0 8px;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--border);
+  color: var(--text-dim);
+}
+.md-quote-line { margin: 0; white-space: pre-wrap; }
+
+.md-code {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--surface-hover);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.md-hr {
+  margin: 10px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- 空 / 错 ---------- */
+
+.task-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 200px;
+  padding: 30px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.task-error { color: var(--danger); }
+
+/* 详情右栏「来自 Gitea 的事实 / 扩展字段」的样式（那些行已经不画了，见
+   TaskListView.tsx 的 TaskDetail —— Gitea 上本来就有）。组件还在，样式先留着，
+   接回来就不用重写。 */
+.task-facts {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.task-facts dt { color: var(--text-dim); }
+.task-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.task-facts .task-label { margin-right: 3px; }
+
+/* ---------- 写评论（详情右边那一栏，见 TaskComments.tsx） ---------- */
+
+.task-comment-hint {
+  margin: 0;
+}
+
+/* 内容区撑满卡片：输入框吃掉除「确定」那一行外的全部高度 */
+.task-comments .task-card-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.task-comment-compose {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 输入框 + @ 提及下拉：下拉挂在输入框左下角，往上长 */
+.task-comment-input-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.task-comment-input {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  resize: none;
+}
+
+.task-comment-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* @ 提及候选（Gitea 上真实存在的账号） */
+.mention-menu {
+  position: absolute;
+  left: 0;
+  bottom: 4px;
+  z-index: 20;
+  min-width: 200px;
+  max-width: 100%;
+  max-height: 176px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow-lift);
+}
+
+.mention-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mention-item.is-active {
+  background: var(--surface-hover);
+}
+
+.mention-login {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mention-name {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-comment-actions {
+  flex: none;
+  margin-top: 6px;
+}
+
+.task-comment-actions-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
