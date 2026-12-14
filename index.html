@@ -6,16 +6,25 @@
     <title>逐日 · OKR / Task</title>
 
     <!--
-      图标（别人设计的那套「日轨」：黑日盘 + 一道斜穿它的轨道）。
+      图标（「日轨」：黑日盘 + 一道斜穿它的轨道）。
       地址都带 %BASE_URL%：挂在 /okr/ 之类的子路径下时，Vite 会替换成
       对应前缀，图标不会去根目录找。
+      ?v= 是缓存版本号：浏览器（尤其 Chrome）会把 favicon 单独缓存很久，
+      改了图标但地址不变时标签页可能一直显示旧图；换图标后把 v 加一。
+      深色模式：SVG 图标内部用 @media 把黑墨反相成白墨；不支持 SVG
+      favicon 的浏览器走下面带 media 的 PNG（*-dark.png 即白墨版），
+      favicon.ico 作最后兜底（黑墨，浅色标签栏可见）。
     -->
-    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" sizes="16x16" href="%BASE_URL%favicon-16.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="48x48" href="%BASE_URL%favicon-48.png" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg?v=3" />
+    <link rel="icon" href="%BASE_URL%favicon.ico?v=3" sizes="any" />
+    <link rel="icon" type="image/png" sizes="16x16" media="(prefers-color-scheme: light)" href="%BASE_URL%favicon-16.png?v=3" />
+    <link rel="icon" type="image/png" sizes="32x32" media="(prefers-color-scheme: light)" href="%BASE_URL%favicon-32.png?v=3" />
+    <link rel="icon" type="image/png" sizes="48x48" media="(prefers-color-scheme: light)" href="%BASE_URL%favicon-48.png?v=3" />
+    <link rel="icon" type="image/png" sizes="16x16" media="(prefers-color-scheme: dark)" href="%BASE_URL%favicon-16-dark.png?v=3" />
+    <link rel="icon" type="image/png" sizes="32x32" media="(prefers-color-scheme: dark)" href="%BASE_URL%favicon-32-dark.png?v=3" />
+    <link rel="icon" type="image/png" sizes="48x48" media="(prefers-color-scheme: dark)" href="%BASE_URL%favicon-48-dark.png?v=3" />
     <!-- iOS 加到主屏：用 180px 那张，系统会自己裁圆角 -->
-    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png?v=3" />
     <meta name="apple-mobile-web-app-title" content="逐日" />
 
     <!-- Android / PWA：manifest 里的图标和启动色 -->

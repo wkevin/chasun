@@ -1,0 +1,52 @@
+name: Release
+
+# changesets 自动发版：
+# 1. 普通 PR 合并到 main 后，若 .changeset/ 里有待消费的说明，自动开
+#    "chore: version packages" PR（改 package.json 版本号 + 追加 CHANGELOG.md）
+# 2. 合并那个 PR 后自动 npm publish，并在仓库打 vX.Y.Z tag
+# 前置：仓库 Settings → Secrets and variables → Actions 里加 NPM_TOKEN
+# （npmjs.com 的 Automation token，Publishing 权限）。
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write       # 推 version PR、打 tag
+  pull-requests: write  # 创建/更新 version PR
+
+concurrency:
+  # 同分支的多次推送只保留最新一次，避免重复开 PR
+  group: changesets-release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # changesets 要靠 git 历史判断改动
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Create release PR or publish
+        uses: changesets/action@v1
+        with:
+          # 显式指定，避免和 npm 的 version 生命周期脚本撞名
+          version: npm run changeset:version
+          publish: npm run changeset:publish
+          title: 'chore: version packages'
+          commitMessage: 'chore: version packages'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
