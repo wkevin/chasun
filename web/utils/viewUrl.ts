@@ -10,12 +10,14 @@
  * 两者混在查询串里，以后任务表加 `?foo=bar` 就得和 `view` 抢位置；
  * 放路径上，查询串整块空出来给各屏用。
  *
- * 页面可能挂在子路径下（`OKR_BASE=/okr/`），所以路径一律以 `BASE_URL` 打底 ——
- * 写死 `/task` 会把人踢到站点根去。
+ * 页面可能挂在子路径下（`OKR_BASE=/okr/`），所以路径一律以运行时前缀打底 ——
+ * 写死 `/task` 会把人踢到站点根去。前缀的来源见 `web/runtimeBase.ts`。
  *
  * 纯函数（`readViewFromUrl` / `buildViewUrl`）不碰 window，方便单测；
  * 只有 `currentBase` / `syncViewUrl` 读运行时环境。
  */
+
+import { RUNTIME_BASE } from '../runtimeBase.ts';
 
 /** 两屏的内部名（跟 uiStore 的 AppView 一致） */
 export type ViewName = 'canvas' | 'tasks';
@@ -26,19 +28,18 @@ export const VIEW_SEGMENTS: Record<ViewName, string> = {
   tasks: 'task',
 };
 
-/** Vite 的 BASE_URL 一定带结尾斜杠；这里再兜一次，手写调用也不怕 */
+/** 挂载前缀一定带结尾斜杠；这里再兜一次，手写调用也不怕 */
 function normalizeBase(base: string): string {
   if (!base) return '/';
   return base.endsWith('/') ? base : `${base}/`;
 }
 
-/** 当前构建挂在哪（`/` 或 `/okr/`） */
+/** 当前挂在哪（`/` 或 `/okr/`）—— 运行期决定，见 runtimeBase.ts */
 export function currentBase(): string {
-  const raw = (import.meta.env.BASE_URL as string | undefined) ?? '/';
-  return normalizeBase(raw);
+  return RUNTIME_BASE;
 }
 
-/** 去掉 BASE_URL 前缀，剩下相对路径（不带开头的斜杠） */
+/** 去掉挂载前缀，剩下相对路径（不带开头的斜杠） */
 function relativePath(pathname: string, base: string): string {
   const b = normalizeBase(base);
   if (b !== '/' && pathname.startsWith(b)) return pathname.slice(b.length);

@@ -20,6 +20,7 @@
 
 import { parseUserStories } from '../../shared/userStoryCsv.ts';
 import type { UserStory } from '../../shared/types.ts';
+import { RUNTIME_BASE } from '../runtimeBase.ts';
 
 /**
  * **CSV 不存在**（HTTP 404）—— 这不是错误，是「这台机器没这个功能」。
@@ -52,7 +53,7 @@ export interface UserStoriesResult {
 }
 
 /** CSV 的地址：跟 index.html 同目录，所以跟着 BASE_URL 走（挂在子路径下也对） */
-export const USER_STORY_CSV_URL = `${import.meta.env.BASE_URL}UserStory.csv`;
+export const USER_STORY_CSV_URL = `${RUNTIME_BASE}UserStory.csv`;
 
 export async function fetchUserStories(url = USER_STORY_CSV_URL): Promise<UserStoriesResult> {
   let res: Response;

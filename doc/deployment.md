@@ -55,7 +55,7 @@ server {
     listen 80;
     server_name okr.example.com;
 
-    # 指到 dist/web/ —— 构建产物里是 /assets/xxx.js 这样的绝对路径，
+    # 指到 dist/web/ —— 构建产物是 ./assets/xxx.js 这样的相对路径，
     # root 对上就能解析，不用改 vite 的 base
     root /srv/okr/canvas/dist/web;
     index index.html;
@@ -102,6 +102,16 @@ nginx -t && systemctl reload nginx
 
 `location /api/` 是前缀匹配，比 `location /` 长，所以 `/api/*` 不会被
 `try_files` 抢走，顺序不用调。
+
+### 挂到子路径（`OKR_BASE=/chasun/`）
+
+构建产物用相对 base，挂载路径在**运行期**决定：Express 发 `index.html` 时注入
+`<base href="/chasun/">` 和 `window.__OKR_BASE__`，所以换子路径只改 `.env`、
+重启服务即可，不用重新构建。
+
+推荐让 Express 托管整个前缀（`DEPLOY.md` 的 `location /chasun/` 原样透传就是这种）。
+如果像本节这样由 nginx 直接发静态文件，前端没有注入，会从地址栏自己推前缀 ——
+此时 nginx 必须把 `/chasun/api/` 也代理到 Express，并且地址用带结尾斜杠的规范形式。
 
 ## 3. 部署顺序
 

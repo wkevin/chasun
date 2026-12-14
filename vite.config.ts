@@ -5,11 +5,10 @@ import { readFileSync, statSync, existsSync } from 'node:fs';
 import { normalizeKrBudget } from './shared/config.ts';
 
 /**
- * 挂载路径。
+ * 挂载路径（只影响**开发模式**；构建产物用相对 base，见下面的 `base`）。
  *
- * 默认 `/` —— 部署在站点根目录时什么都不用配。挂到子路径（比如 `/okr/`）就
- * 设 `OKR_BASE=/okr/`，构建产物里的 `index.html` 会引用 `/okr/assets/…`，
- * 前端请求接口也会跟着走 `/okr/api/…`。
+ * 开发时前端由 Vite 自己托管，代理和页面地址都得跟 `OKR_BASE` 走：
+ * `OKR_BASE=/okr/` 时接口在 `/okr/api`，页面在 `/okr/`。
  *
  * 结尾的斜杠一律补上：`import.meta.env.BASE_URL` 后面是直接拼文件名的，
  * 少了斜杠就会去请求 `/okrapi/…`。
@@ -58,8 +57,14 @@ export default defineConfig(({ command, mode, isPreview }) => {
    * loadEnv 内部本来就让真实环境变量压过文件里的同名值。
    */
   const env = loadEnv(mode, __dirname, '');
-  /** 挂到子路径下时由 OKR_BASE 指定，默认站点根 */
-  const base = normalizeBase(env.OKR_BASE ?? '/');
+  /**
+   * 构建用**相对 base**（`./`）：产物里是 `./assets/…`，服务端发
+   * `index.html` 时注入 `<base href>` 和 `window.__OKR_BASE__`（见
+   * server/app.ts），同一份产物因此可以挂在任意子路径，换路径不用重新构建。
+   *
+   * 开发模式仍用绝对前缀（Vite dev server 要它来发页面和配代理）。
+   */
+  const base = command === 'build' ? './' : normalizeBase(env.OKR_BASE ?? '/');
   /** 用户故事数据源。默认与 OKR.md 同级；**不能 import server/config.ts** ——
       那个模块在求值时读 process.env，拿不到 .env 文件里的值。 */
   const usCsvPath = env.OKR_US_CSV ?? path.resolve(__dirname, '..', 'UserStory.csv');

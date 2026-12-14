@@ -2,6 +2,7 @@
  * Express app 组装（不监听端口，便于测试用 supertest 直接驱动）。
  */
 import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -383,7 +384,32 @@ export function createApp(options: AppOptions = {}) {
   );
 
   /** 托管 Vite 构建产物（默认 dist/web；冒烟测试指到 dist/smoke） */
-  app.use(express.static(config.distWeb));
+  const indexFile = path.join(config.distWeb, 'index.html');
+
+  /**
+   * 发 `index.html` 前注入运行时挂载前缀。
+   *
+   * 构建产物用相对 base（`./assets/…`），所以同一份 `dist/web` 可以挂到任意
+   * 子路径：`<base href>` 让相对地址落到正确前缀，`window.__OKR_BASE__` 给
+   * 前端拼接口和视图地址（见 web/runtimeBase.ts）。换路径只改 `OKR_BASE`，
+   * 不用重新构建。
+   */
+  const sendIndex = async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const html = await fs.readFile(indexFile, 'utf-8');
+      res.type('html').send(injectRuntimeBase(html, config.base));
+    } catch {
+      // 没有构建产物（开发时前端由 Vite 托管）：交回后面的 404
+      next();
+    }
+  };
+
+  // `/` 和显式的 `/index.html` 要在 static 之前接住，否则会发出未注入的原始文件
+  app.get('/', sendIndex);
+  app.get('/index.html', sendIndex);
+
+  // index:false：目录请求交给 sendIndex，别让 static 自己发 index.html
+  app.use(express.static(config.distWeb, { index: false }));
 
   /**
    * SPA 兜底：`/okr`、`/task` 这些前端路由要回到 index.html。
@@ -392,16 +418,7 @@ export function createApp(options: AppOptions = {}) {
    * 没有这个文件，不兜底就是 404。**API 不兜**：`/api/...` 的未知路径仍该是
    * JSON 404，不能变成一页 HTML。
    */
-  app.get(/^(?!\/api(?:\/|$)).*/, async (_req, res, next) => {
-    const indexFile = path.join(config.distWeb, 'index.html');
-    try {
-      await fs.access(indexFile);
-      res.sendFile(indexFile);
-    } catch {
-      // 没有构建产物（开发时前端由 Vite 托管）：交回后面的 404
-      next();
-    }
-  });
+  app.get(/^(?!\/api(?:\/|$)).*/, sendIndex);
 
   // ── 挂载路径（`OKR_BASE`，默认 `/`）────────────────────────────
   //
@@ -427,4 +444,23 @@ export function createApp(options: AppOptions = {}) {
       .send(`Not Found（本服务挂在 ${config.base} 下）`);
   });
   return outer;
+}
+
+/**
+ * 往 index.html 里注入挂载前缀。
+ *
+ * - `<base href>`：产物里的相对地址（`./assets/…`、`%BASE_URL%favicon.svg`
+ *   替换出来的 `./favicon.svg`）都以它为基准；
+ * - `window.__OKR_BASE__`：前端据此拼接口地址和视图路径。
+ *
+ * 根路径（`/`）也注入：省得前端在“没注入”和“挂在根上”之间再猜一次。
+ */
+export function injectRuntimeBase(html: string, base: string): string {
+  const head = [
+    `<base href="${base}">`,
+    `<script>window.__OKR_BASE__=${JSON.stringify(base)}</script>`,
+  ].join('\n    ');
+  // 放在 <head> 开头：<base> 只对后面的地址生效，越早越好
+  if (html.includes('<head>')) return html.replace('<head>', `<head>\n    ${head}`);
+  return head + html;
 }

@@ -178,15 +178,14 @@ function lockExclusive(dbPath: string): { ok: boolean; db: { exec: (sql: string)
 moveLegacyDataFiles();
 
 /**
- * 挂载路径（和构建期的 `OKR_BASE` 是**同一个变量**，两边必须一致）。
+ * 挂载路径（运行期决定，**不用重新构建**）。
  *
  * 默认 `/` —— 挂在站点根，后端什么都不用做。挂到子路径（`OKR_BASE=/chasun/`）
- * 时后端也读它：前端产物请求的是 `/chasun/api/…`、`/chasun/assets/…`，后端得
- * 把这些前缀剥掉才认得出路由（见 app.ts 末尾的 `outer.use(config.base, app)`）。
+ * 时后端把整个 app 挂到这个前缀下（见 app.ts 末尾的 `outer.use(config.base, app)`），
+ * 同时把前缀注入 `index.html`（`<base href>` + `window.__OKR_BASE__`），前端据此
+ * 拼接口和资源地址。所以同一份 `dist/web` 换路径部署只需改这个变量。
  *
- * 口径跟 vite.config.ts 的 `normalizeBase` 一模一样：结尾斜杠一律补上 ——
- * 前端是直接拿 `import.meta.env.BASE_URL` 拼文件名的，少了斜杠就成了
- * `/chasunapi/…`。
+ * 结尾斜杠一律补上：前端直接拿它拼 `api`、文件名，少了斜杠就成了 `/chasunapi/…`。
  */
 function normalizeBase(raw: string | undefined): string {
   const base = (raw ?? '/').trim();

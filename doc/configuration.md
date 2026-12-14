@@ -58,6 +58,7 @@
 | `OKR_STORY_WEB` | 空 | 用户故事系统的网页根。**可选**：不配只显示标识、不出链接 |
 | `OKR_STORY_WORKSPACE` | 空 | 用户故事挂在哪个工作区下面。**可选** |
 | `OKR_DIST_WEB` | `dist/web` | 前端产物目录（自建部署时用；一般不用动） |
+| `OKR_BASE` | `/` | 挂载路径。挂到子路径用 `OKR_BASE=/chasun/`（要带结尾斜杠）。**运行期生效**：服务端把 app 挂到前缀下，并把前缀注入 `index.html`，同一份产物换路径不用重新构建。详见 [deployment.md](./deployment.md) |
 
 启动时如果 `OKR_PATH` 不存在，画布显示空树（不会拒绝启动）；**写之前总会先把当前文件留一份快照**，
 所以删错了可以随时回滚。
@@ -65,15 +66,14 @@
 ## 构建期变量（`vite build` 时给）
 
 站点地址（Gitea / 用户故事系统）已改由 `/api/capabilities` 在运行期下发，
-换一台 Gitea 不用重新 build。构建期只剩这两样：
+换一台 Gitea 不用重新 build。构建产物还用**相对 base**（`./`），挂载路径
+由服务端运行期注入（见上面的 `OKR_BASE`）。构建期只剩这一样：
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `OKR_BASE` | `/` | 挂载路径。挂到子路径用 `OKR_BASE=/chasun/`（要带结尾斜杠）。**后端运行时也读它**，两边必须一致。详见 [deployment.md](./deployment.md) |
 | `OKR_KR_LINES` | `auto` | 卡面上**整张卡的 KR 区**几行（`auto` = 从数据里取），见 [design.md](./design.md) |
 
-> 这两个也写在 `.env` 里就够（前后端都读 `.env`），只有想「一次构建、两种挂法」时才用
-> 命令行临时覆盖（`OKR_BASE=/ npm run build`）。
+> 也写在 `.env` 里就够（Vite 会读 `.env`）。
 
 ## 只读模式（服务器部署）
 

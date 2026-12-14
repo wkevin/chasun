@@ -50,4 +50,4 @@ Node ≥ 22.13 is required (`node:sqlite`). Copy `template/env.example` to `.env
 - `OKR.md` is the sole target source; preserve `rawHeader`, `rawLines`, and `KR.raw` when unchanged.
 - Write path: acquire lock → re-read file → parse → mutate → serialize → backup → write.
 - Never commit `.env`, `data/`, `backups/`, or `dist/`.
-- `OKR_BASE` must match between Vite output and the server mount path.
+- `OKR_BASE` is applied at runtime: the server mounts the app under the prefix and injects `<base href>` + `window.__OKR_BASE__` into `index.html`. The build output uses a relative base (`./`), so one build works at any prefix.

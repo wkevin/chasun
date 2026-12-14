@@ -17,8 +17,9 @@ import type {
   TaskMeta,
 } from '../../shared/tasks.ts';
 import { request } from './client.ts';
+import { RUNTIME_BASE } from '../runtimeBase.ts';
 
-const TASKS = `${import.meta.env.BASE_URL}api/tasks`;
+const TASKS = `${RUNTIME_BASE}api/tasks`;
 
 export const tasksApi = {
   /** 列表 + 元信息（缓存过期时服务端会把同步丢到后台跑）—— **不含正文** */

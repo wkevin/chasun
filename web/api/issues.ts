@@ -17,6 +17,7 @@ import {
   parseGiteaIssues,
   type GiteaIssue,
 } from '../../shared/giteaIssue.ts';
+import { RUNTIME_BASE } from '../runtimeBase.ts';
 
 export type { GiteaIssue };
 
@@ -41,7 +42,7 @@ const PAGE_SIZE = 100;
  *
  * 在 `${BASE_URL}api` 前缀下面，跟其它 `/api/*` 一样自包含在挂载前缀里。
  */
-const GITEA_ISSUES_PROXY = `${import.meta.env.BASE_URL}api/gitea-issues`;
+const GITEA_ISSUES_PROXY = `${RUNTIME_BASE}api/gitea-issues`;
 
 /**
  * 本地缓存。

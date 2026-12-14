@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTreeStore } from '../store/treeStore.ts';
 import { authApi } from '../api/client.ts';
 import type { IdentityKind } from '../../shared/auth.ts';
+import { RUNTIME_BASE } from '../runtimeBase.ts';
 
 const KIND_LABEL: Record<IdentityKind, string> = {
   admin: '管理员',
@@ -27,7 +28,7 @@ const MENU_WIDTH = 240;
 /** 登录完跳回当前这一页（路径 + 查询串，带着选中哪张卡一起回去）。 */
 export function loginHref(): string {
   const here = window.location.pathname + window.location.search;
-  return `${import.meta.env.BASE_URL}api/auth/login?returnTo=${encodeURIComponent(here)}`;
+  return `${RUNTIME_BASE}api/auth/login?returnTo=${encodeURIComponent(here)}`;
 }
 
 async function logout() {

@@ -35,6 +35,7 @@ import { AboutPanel } from './AboutPanel.tsx';
 import { AuthControl } from './AuthControl.tsx';
 import { filterTasks, relTime } from '../utils/tasks.ts';
 import { useTaskStore } from '../store/taskStore.ts';
+import { RUNTIME_BASE } from '../runtimeBase.ts';
 
 /**
  * Gitea 上的本仓库。
@@ -46,7 +47,7 @@ import { useTaskStore } from '../store/taskStore.ts';
  * 仓库地址本身来自 `/api/capabilities`（下面按 `gitea.web` + `gitea.repo` 拼）——
  * 跟 KR 行尾 `#1` 指向的那个仓库是同一处，不两处各写一遍。
  */
-const GITEA_LOGO_URL = `${import.meta.env.BASE_URL}gitea.svg`;
+const GITEA_LOGO_URL = `${RUNTIME_BASE}gitea.svg`;
 
 export function Toolbar() {
   const tree = useTreeStore((s) => s.tree);

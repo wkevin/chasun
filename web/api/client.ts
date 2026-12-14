@@ -20,6 +20,7 @@ import type {
 } from '../../shared/types.ts';
 import type { AuthInfo } from '../../shared/auth.ts';
 import type { GiteaUser } from '../../shared/giteaUser.ts';
+import { RUNTIME_BASE } from '../runtimeBase.ts';
 
 export type { Capabilities, SourceInfo };
 
@@ -30,7 +31,7 @@ export type { Capabilities, SourceInfo };
  * 就变成 `/okr/api/…`，整个应用（含接口）自包含在一个前缀里，nginx 那边
  * 也只需要配一段 location，不用担心跟站上别的 `/api` 打架。
  */
-const API = `${import.meta.env.BASE_URL}api`;
+const API = `${RUNTIME_BASE}api`;
 
 export class ApiError extends Error {
   constructor(
