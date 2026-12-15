@@ -307,7 +307,7 @@ export function TaskListView() {
    * 任务表的键盘：j/k（或 ↑↓）选行、Home / End 到头、PgUp / PgDn 翻一屏、
    * Space / Shift+Space 翻详情正文（正文有滚动条时）、
    * d / Enter 开详情、c 去写评论、i / v 去 Gitea（issue）、
-   * o / r 跳到关联的 OKR、s / p 开状态 / 优先级的下拉、
+   * o / r 跳到关联的 OKR、s / p 开状态 / 优先级的下拉、t 置顶 / 取消置顶、
    * Shift+Esc 清空搜索和筛选、Esc 离开输入。
    *
    * 跟画布的 Shortcuts 分开：那一套挂在画布内部（方向键要知道哪些卡真画出来了），
@@ -550,6 +550,18 @@ export function TaskListView() {
           const focus = useUiStore.getState().taskCommentFocus;
           setCommentFocus({ task: target.number, token: (focus?.token ?? 0) + 1 });
           return;
+
+        // t = Top：置顶 / 取消置顶这条任务（再按一次取消，把它钉在列表最前）。
+        // 置顶只改本浏览器的个人偏好（store 里读最新值切换），服务器只读时也能按。
+        // p / P 都留给「优先级」下拉，不占。
+        case 't':
+        case 'T': {
+          if (!target) return;
+          e.preventDefault();
+          setSelected(target.number);
+          toggleTaskPinned(target.number);
+          return;
+        }
 
         // i / v = issue / view：在 Gitea 上打开这条 issue。
         // 两个键都收：`i` 是 issue 的首字母，`v` 是「看原文」——

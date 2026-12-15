@@ -355,6 +355,7 @@ function shortcutGroups(
           ['v', '同右（issue）'],
           ['r', '同右（okr）'],
           ['s', 's(tatus) 修改状态，esc 取消'],
+          ['t', 't(op) 置顶 / 取消置顶（只影响你自己）'],
           ['Shift+Esc', '清空搜索词和所有列筛选（搜索框里也能按）'],
         ],
       },

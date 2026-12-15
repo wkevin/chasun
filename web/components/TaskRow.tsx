@@ -410,7 +410,11 @@ function PinToggle({ pinned, onToggle }: { pinned: boolean; onToggle: () => void
       className={`btn-ghost task-pin-toggle${pinned ? ' is-pinned' : ''}`}
       onClick={onToggle}
       aria-pressed={pinned}
-      title={pinned ? '取消置顶' : '置顶：不管怎么排序都排在最前（只影响你自己）'}
+      title={
+        pinned
+          ? '取消置顶（快捷键 t）'
+          : '置顶：不管怎么排序都排在最前（只影响你自己；快捷键 t）'
+      }
     >
       <span className="task-pin-icon" aria-hidden="true">
         📌
