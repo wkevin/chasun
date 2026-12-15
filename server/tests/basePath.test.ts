@@ -7,17 +7,16 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
+import { injectRuntime } from '../../shared/indexHtml.ts';
 
 const BASE = '/chasun/';
 
 let app: Express;
-let injectRuntimeBase: (html: string, base: string) => string;
 
 beforeAll(async () => {
   // config 在模块求值时读 process.env，所以必须先设好再动态 import
   process.env.CHASUN_BASE = BASE;
   const mod = await import('../app.ts');
-  injectRuntimeBase = mod.injectRuntimeBase;
   app = mod.createApp();
 });
 
@@ -73,15 +72,54 @@ describe('CHASUN_BASE=/chasun/', () => {
   });
 });
 
-describe('injectRuntimeBase', () => {
-  it('把 <base> 和 __OKR_BASE__ 放在 <head> 开头', () => {
-    const html = injectRuntimeBase('<html><head><title>x</title></head><body></body></html>', '/okr/');
+describe('injectRuntime', () => {
+  const opts = { base: '/okr/', appName: 'my-okr' };
+
+  it('把 <base>、__OKR_BASE__、__OKR_APP__ 放在 <head> 开头', () => {
+    const html = injectRuntime('<html><head><title>x</title></head><body></body></html>', opts);
     expect(html.indexOf('<base href="/okr/">')).toBeLessThan(html.indexOf('<title>'));
     expect(html).toContain('window.__OKR_BASE__="/okr/"');
+    expect(html).toContain('window.__OKR_APP__="my-okr"');
+  });
+
+  it('标题在服务端就换成部署名 —— 首屏不先闪默认名', () => {
+    const html = injectRuntime(
+      '<html><head><title>逐日 · OKR / Task</title></head><body></body></html>',
+      opts
+    );
+    expect(html).toContain('<title>my-okr · OKR / Task</title>');
+    expect(html).not.toContain('逐日');
+  });
+
+  it('名字里带 </script> / < 也关不掉 script 标签', () => {
+    const html = injectRuntime('<html><head></head><body></body></html>', {
+      base: '/',
+      appName: '</script><script>alert(1)</script>',
+    });
+    // 注入的那段 script 里不该出现原样的 `</script>`
+    const script = html.slice(html.indexOf('<script>'), html.indexOf('</script>') + 9);
+    expect(script.match(/<\/script>/g)).toHaveLength(1);
+    expect(html).toContain('\\u003c/script>');
   });
 
   it('没有 <head> 时也能用（拼在最前面）', () => {
-    const html = injectRuntimeBase('<!doctype html><body></body>', '/');
+    const html = injectRuntime('<!doctype html><body></body>', { base: '/', appName: '逐日' });
     expect(html.startsWith('<base href="/">')).toBe(true);
+  });
+
+  it('开发模式只给 appName：不注入 base，标题照样换（Vite transformIndexHtml 那条路）', () => {
+    const html = injectRuntime(
+      '<html><head><title>逐日 · OKR / Task</title></head><body></body></html>',
+      { appName: '老虎屁股' }
+    );
+    expect(html).not.toContain('<base');
+    expect(html).not.toContain('__OKR_BASE__');
+    expect(html).toContain('window.__OKR_APP__="老虎屁股"');
+    expect(html).toContain('<title>老虎屁股 · OKR / Task</title>');
+  });
+
+  it('什么都不传：原样返回', () => {
+    const src = '<html><head><title>逐日 · OKR / Task</title></head><body></body></html>';
+    expect(injectRuntime(src, {})).toBe(src);
   });
 });

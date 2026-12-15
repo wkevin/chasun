@@ -30,6 +30,7 @@ import {
 } from '../api/issues.ts';
 import { searchTree, type SearchResult } from '../utils/highlight.ts';
 import { setRuntimeLinks, type GiteaLinks, type StoryLinks } from '../config.ts';
+import { initialAppName } from '../appName.ts';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -116,8 +117,11 @@ interface TreeState {
    */
   gitea: GiteaLinks | null;
   /**
-   * 这套部署自己的名字（顶栏品牌位）。capabilities 下发；老服务器不带这字段
-   * 时沿用默认名「逐日」。
+   * 这套部署自己的名字（顶栏品牌位）。
+   *
+   * 初值来自页面注入的 `window.__OKR_APP__`（见 web/appName.ts，生产和开发
+   * 两条路都会注入），所以首屏就是对的；capabilities 回来后再以它为准。
+   * 老服务器不带这字段时沿用初值。
    */
   appName: string;
   /** chasun 引擎版本（页脚版权行）；老服务器不下发就是空串，页脚不挂版本段 */
@@ -327,7 +331,7 @@ export const useTreeStore = create<TreeState>((set, get) => {
     serverReadOnly: false,
     canEdit: false,
     gitea: null,
-    appName: '逐日',
+    appName: initialAppName(),
     engineVersion: '',
     story: null,
     auth: { user: null, identity: null },
@@ -362,8 +366,8 @@ export const useTreeStore = create<TreeState>((set, get) => {
             serverReadOnly: caps.readOnly,
             canEdit: caps.canEdit ?? !caps.readOnly,
             gitea: caps.gitea ?? null,
-            // 老服务器不下发 app：沿用初始默认名，不把品牌位闪空
-            appName: caps.app?.name || '逐日',
+            // 老服务器不下发 app：沿用首屏那个名字，不把品牌位闪空
+            appName: caps.app?.name || get().appName,
             engineVersion: caps.app?.engine ?? '',
             story: caps.story ?? null,
             sourceInfo: caps.source,

@@ -25,7 +25,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-describe('appNameFromPackage：什么算合法名字', () => {
+describe('appNameFromPackage：认什么样的名字', () => {
   it('普通包名 / scoped 包名原样返回（去首尾空白）', async () => {
     const { appNameFromPackage } = await import('../config.ts');
     expect(appNameFromPackage({ name: 'my-okr' })).toBe('my-okr');
@@ -33,16 +33,31 @@ describe('appNameFromPackage：什么算合法名字', () => {
     expect(appNameFromPackage({ name: 'a.b_c-1' })).toBe('a.b_c-1');
   });
 
-  it('不是字符串 / 含非法字符 / 超长 / 没有 name 字段 → null', async () => {
+  it('中文品牌名也认（不按 npm 包名的口径卡）', async () => {
+    const { appNameFromPackage } = await import('../config.ts');
+    expect(appNameFromPackage({ name: '逐日研发管理' })).toBe('逐日研发管理');
+    expect(appNameFromPackage({ name: '  逐日研发管理  ' })).toBe('逐日研发管理');
+    expect(appNameFromPackage({ name: '逐日 研发' })).toBe('逐日 研发');
+  });
+
+  it('控制字符（换行 / 制表符）去掉，标题不会被截断', async () => {
+    const { appNameFromPackage } = await import('../config.ts');
+    expect(appNameFromPackage({ name: '逐日\n研发\t管理' })).toBe('逐日研发管理');
+  });
+
+  it('超长的截到 60 字', async () => {
+    const { appNameFromPackage } = await import('../config.ts');
+    expect(appNameFromPackage({ name: '逐'.repeat(61) })).toBe('逐'.repeat(60));
+  });
+
+  it('不是字符串 / 没有 name 字段 / 空名字 → null', async () => {
     const { appNameFromPackage } = await import('../config.ts');
     expect(appNameFromPackage(null)).toBeNull();
     expect(appNameFromPackage('my-okr')).toBeNull();
     expect(appNameFromPackage({})).toBeNull();
     expect(appNameFromPackage({ name: 42 })).toBeNull();
     expect(appNameFromPackage({ name: '' })).toBeNull();
-    expect(appNameFromPackage({ name: 'bad name' })).toBeNull();
-    expect(appNameFromPackage({ name: '../etc/passwd' })).toBeNull();
-    expect(appNameFromPackage({ name: 'a'.repeat(61) })).toBeNull();
+    expect(appNameFromPackage({ name: '   ' })).toBeNull();
   });
 });
 
@@ -56,7 +71,16 @@ describe('config.appName 的三级来源', () => {
     expect(config.appName).toBe('my-okr');
   });
 
-  it('APP_NAME 最优先，压过 package.json（想显示中文品牌名就配它）', async () => {
+  it('package.json 的 name 写成中文也生效（不用非得配 APP_NAME）', async () => {
+    const dir = makeDir();
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '逐日研发管理' }));
+    process.env.DATA_DIR = dir;
+    vi.resetModules();
+    const { config } = await import('../config.ts');
+    expect(config.appName).toBe('逐日研发管理');
+  });
+
+  it('APP_NAME 最优先，压过 package.json', async () => {
     const dir = makeDir();
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'my-okr' }));
     process.env.DATA_DIR = dir;
@@ -75,7 +99,7 @@ describe('config.appName 的三级来源', () => {
     expect(config.appName).toBe('逐日');
   });
 
-  it('package.json 读不懂（坏 JSON / name 不合法）→ 默认「逐日」，服务照常起', async () => {
+  it('package.json 读不懂（坏 JSON）→ 默认「逐日」，服务照常起', async () => {
     const dir = makeDir();
     writeFileSync(join(dir, 'package.json'), '{ not json');
     process.env.DATA_DIR = dir;

@@ -12,6 +12,7 @@ import { ShortcutHelp } from './components/Shortcuts.tsx';
 import { useUiStore } from './store/uiStore.ts';
 import { findNodeByRef, readCardRef, syncUrlToSelection } from './utils/cardLink.ts';
 import { syncViewUrl } from './utils/viewUrl.ts';
+import { appTitle } from '../shared/appName.ts';
 
 /** `?auth_error=` 的说法（后端只给一个简短的码，不给凭据）。 */
 const AUTH_ERROR_TEXT: Record<string, string> = {
@@ -43,9 +44,11 @@ export function App() {
     void load();
   }, [load]);
 
-  // 品牌名运行期才拿到：标签页标题和 iOS 主屏名都从默认「逐日」换成它
+  // 标签页标题 / iOS 主屏名跟着部署名走。HTML 里的标题已经在注入时换好了
+  // （shared/indexHtml.ts 的 injectRuntime，生产和开发两条路都走它）；
+  // 没注入的场景（nginx 直发静态产物）靠这里在 capabilities 回来后补上。
   useEffect(() => {
-    document.title = `${appName} · OKR / Task`;
+    document.title = appTitle(appName);
     document
       .querySelector('meta[name="apple-mobile-web-app-title"]')
       ?.setAttribute('content', appName);

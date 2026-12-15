@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { readFileSync, statSync, existsSync } from 'node:fs';
 import { normalizeKrBudget } from './shared/config.ts';
+import { DEFAULT_APP_NAME, appNameFromPackage, normalizeAppName } from './shared/appName.ts';
+import { injectRuntime } from './shared/indexHtml.ts';
 
 /**
  * 挂载路径（只影响**开发模式**；构建产物用相对 base，见下面的 `base`）。
@@ -41,6 +43,48 @@ function serveUserStoryCsv(csvPath: string): Plugin {
         res.setHeader('Last-Modified', statSync(csvPath).mtime.toUTCString());
         res.end(readFileSync(csvPath));
       });
+    },
+  };
+}
+
+/**
+ * 开发模式下认部署名（口径跟 server/config.ts 的 resolveAppName 一致）：
+ *
+ *   1. `APP_NAME`（环境变量 / `.env`，`loadEnv` 已经合过，真实环境变量优先）；
+ *   2. 数据根 `package.json` 的 `name`；
+ *   3. 默认「逐日」。
+ *
+ * 开发模式 Vite 自己发 `index.html`，不在这里认名字的话首屏只能先亮「逐日」，
+ * 等 `/api/capabilities` 回来才换成 `.env` 里的 `APP_NAME` —— 刷新时就闪一下。
+ */
+function devAppName(env: Record<string, string>): string {
+  const explicit = normalizeAppName(env.APP_NAME);
+  if (explicit) return explicit;
+  const dataRoot = env.DATA_DIR?.trim() ? path.resolve(env.DATA_DIR.trim()) : path.resolve(__dirname, '..');
+  try {
+    const file = path.join(dataRoot, 'package.json');
+    if (existsSync(file)) {
+      const fromPkg = appNameFromPackage(JSON.parse(readFileSync(file, 'utf-8')));
+      if (fromPkg) return fromPkg;
+    }
+  } catch {
+    /* 读不懂 / 不是合法 JSON：当没配 */
+  }
+  return DEFAULT_APP_NAME;
+}
+
+/**
+ * 开发模式下把部署名写进页面（`window.__OKR_APP__` + `<title>`）。
+ *
+ * 跟生产走同一份注入逻辑（shared/indexHtml.ts），首屏直接是对的名字。
+ * 挂载前缀不在这儿注入：开发模式的 base 由 Vite 自己管。
+ */
+function injectDevAppName(appName: string): Plugin {
+  return {
+    name: 'inject-dev-app-name',
+    apply: 'serve',
+    transformIndexHtml(html) {
+      return injectRuntime(html, { appName });
     },
   };
 }
@@ -85,6 +129,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
       react(),
       // 开发时把 CSV 也发出去，好让前端那条「运行时去取」的路径在本地也是真的
       serveUserStoryCsv(usCsvPath),
+      // 开发模式首屏就显示对的部署名（生产由 server/app.ts 注入）
+      injectDevAppName(devAppName(env)),
     ],
     root: '.',
     publicDir: 'public',

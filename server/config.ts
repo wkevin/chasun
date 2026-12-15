@@ -14,6 +14,10 @@ import {
 } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { DEFAULT_APP_NAME, appNameFromPackage, normalizeAppName } from '../shared/appName.ts';
+
+// 老代码 / 单测从 `server/config.ts` 取这两个名字，继续从这里导出
+export { DEFAULT_APP_NAME, appNameFromPackage };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 /** node:sqlite 是 Node ≥ 22.5 才有的内置模块：惰性 require，老 Node 上只是搬不了库 */
@@ -265,35 +269,19 @@ function issueTemplate(envKey: string, fallback: string): string {
   return raw.trim();
 }
 
-/** 顶栏没配出名字时的默认品牌名 */
-export const DEFAULT_APP_NAME = '逐日';
-
-/**
- * 从一份 package.json 内容里认系统名。
- *
- * 抽成纯函数：读盘 / JSON 解析这些外围不用进单测，单测只钉「什么算合法名字」。
- * 口径跟 npm 包名对齐（含 scoped 名 `@scope/name`），挡住手滑写进去的怪东西。
- */
-export function appNameFromPackage(pkg: unknown): string | null {
-  if (!pkg || typeof pkg !== 'object') return null;
-  const name = (pkg as { name?: unknown }).name;
-  if (typeof name !== 'string') return null;
-  const trimmed = name.trim();
-  if (!/^@?[\w.-]+(?:\/[\w.-]+)?$/.test(trimmed) || trimmed.length > 60) return null;
-  return trimmed;
-}
-
 /**
  * 这套部署在顶栏显示什么名字：
  *
- *   1. `APP_NAME` 显式指定（想显示中文 / 品牌名就配它，最高优先）；
+ *   1. `APP_NAME` 显式指定（最高优先）；
  *   2. 数据根 `package.json` 的 `name` —— 独立分发时 CLI 把 `DATA_DIR` 指到
  *      用户自己的项目目录（如 `my-okr/`），那份 package.json 的 name 就是系统名；
  *   3. 都没有 → 默认「逐日」（在 chasun 仓库里直接 npm start 的开发场景）。
+ *
+ * 名字写成中文 / 带空格都认（见 shared/appName.ts 的 normalizeAppName）。
  */
 function resolveAppName(): string {
-  const explicit = process.env.APP_NAME?.trim();
-  if (explicit) return explicit.slice(0, 60);
+  const explicit = normalizeAppName(process.env.APP_NAME);
+  if (explicit) return explicit;
   try {
     const file = path.join(DATA_ROOT, 'package.json');
     if (existsSync(file)) {

@@ -17,6 +17,7 @@ import { createTaskRouter } from './tasks/routes.ts';
 import { createAuth, type AuthDeps } from './auth/index.ts';
 import { GiteaApiError } from './tasks/gitea.ts';
 import type { GiteaUser } from '../shared/giteaUser.ts';
+import { injectRuntime } from '../shared/indexHtml.ts';
 
 /** Gitea issue 一页拉多少条（跟前端 issues.ts 的 PAGE_SIZE 对齐） */
 const ISSUE_PAGE_SIZE = 100;
@@ -392,17 +393,22 @@ export function createApp(options: AppOptions = {}) {
   const indexFile = path.join(config.distWeb, 'index.html');
 
   /**
-   * 发 `index.html` 前注入运行时挂载前缀。
+   * 发 `index.html` 前注入运行期的挂载前缀和部署名。
    *
    * 构建产物用相对 base（`./assets/…`），所以同一份 `dist/web` 可以挂到任意
    * 子路径：`<base href>` 让相对地址落到正确前缀，`window.__OKR_BASE__` 给
    * 前端拼接口和视图地址（见 web/runtimeBase.ts）。换路径只改 `CHASUN_BASE`，
    * 不用重新构建。
+   *
+   * 部署名（`window.__OKR_APP__` + `<title>`）也在这儿一起换掉：等前端拿到
+   * `/api/capabilities` 再改，刷新时顶栏会先闪一下默认名「逐日」（见 web/appName.ts）。
    */
   const sendIndex = async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const html = await fs.readFile(indexFile, 'utf-8');
-      res.type('html').send(injectRuntimeBase(html, config.base));
+      res
+        .type('html')
+        .send(injectRuntime(html, { base: config.base, appName: config.appName }));
     } catch {
       // 没有构建产物（开发时前端由 Vite 托管）：交回后面的 404
       next();
@@ -451,21 +457,3 @@ export function createApp(options: AppOptions = {}) {
   return outer;
 }
 
-/**
- * 往 index.html 里注入挂载前缀。
- *
- * - `<base href>`：产物里的相对地址（`./assets/…`、`%BASE_URL%favicon.svg`
- *   替换出来的 `./favicon.svg`）都以它为基准；
- * - `window.__OKR_BASE__`：前端据此拼接口地址和视图路径。
- *
- * 根路径（`/`）也注入：省得前端在“没注入”和“挂在根上”之间再猜一次。
- */
-export function injectRuntimeBase(html: string, base: string): string {
-  const head = [
-    `<base href="${base}">`,
-    `<script>window.__OKR_BASE__=${JSON.stringify(base)}</script>`,
-  ].join('\n    ');
-  // 放在 <head> 开头：<base> 只对后面的地址生效，越早越好
-  if (html.includes('<head>')) return html.replace('<head>', `<head>\n    ${head}`);
-  return head + html;
-}

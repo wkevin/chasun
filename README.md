@@ -61,6 +61,7 @@ npm start
 
 - 需要 **Node ≥ 22.13**（任务表用了 `node:sqlite`）。
 - 脚手架只铺文件，不替你跑 `npm install`；`.env` 里至少要有 Gitea 地址和仓库。
+- 顶栏 / 浏览器标题显示的系统名默认取本项目 `package.json` 的 `name`（中文也行，如 `"name": "逐日研发管理"`）；想单独指定就配 `.env` 里的 `APP_NAME`（优先于 package.json）。改完重启生效。
 - 只想看、不想让人改：`READONLY=1 npm start`。编辑入口会消失，写接口一律 403。
 - Gitea OAuth 登录是可选的：登录后可以用本人身份往 issue 写评论，不登录不影响其它功能。
 

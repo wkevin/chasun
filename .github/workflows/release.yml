@@ -12,8 +12,8 @@ on:
       - main
 
 permissions:
-  contents: write       # 推 version PR、打 tag
-  pull-requests: write  # 创建/更新 version PR
+  contents: write # 推 version PR、打 tag
+  pull-requests: write # 创建/更新 version PR
 
 concurrency:
   # 同分支的多次推送只保留最新一次，避免重复开 PR
@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # changesets 要靠 git 历史判断改动
+          fetch-depth: 0 # changesets 要靠 git 历史判断改动
 
       - uses: actions/setup-node@v4
         with:
@@ -35,6 +35,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build
