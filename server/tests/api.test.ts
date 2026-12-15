@@ -354,4 +354,14 @@ describe('只读模式 (READONLY=1)', () => {
     const caps = await request(app).get('/api/capabilities').expect(200);
     expect(caps.body.data.readOnly).toBe(false);
   });
+
+  it('capabilities 带部署身份：名字 + chasun 引擎版本', async () => {
+    const caps = await request(app).get('/api/capabilities').expect(200);
+    const { app: appInfo } = caps.body.data as {
+      app: { name: string; engine: string };
+    };
+    // 测试环境的数据根没有 package.json、也没配 APP_NAME → 默认名
+    expect(appInfo.name).toBe('逐日');
+    expect(appInfo.engine).toMatch(/^\d+\.\d+\.\d+/);
+  });
 });

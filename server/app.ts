@@ -108,6 +108,11 @@ export function createApp(options: AppOptions = {}) {
           bug: config.issueTemplateBug || null,
         },
         source: await sourceInfo(),
+        // 这套部署自己的名字（APP_NAME / 数据根 package.json 的 name）+ 引擎版本
+        app: {
+          name: config.appName,
+          engine: config.engineVersion,
+        },
         auth: {
           user: user ? { login: user.login, name: user.name } : null,
           identity: user ? await auth.resolveIdentity({ login: user.login, name: user.name }) : null,

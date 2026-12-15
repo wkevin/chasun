@@ -116,6 +116,13 @@ interface TreeState {
    */
   gitea: GiteaLinks | null;
   /**
+   * 这套部署自己的名字（顶栏品牌位）。capabilities 下发；老服务器不带这字段
+   * 时沿用默认名「逐日」。
+   */
+  appName: string;
+  /** chasun 引擎版本（页脚版权行）；老服务器不下发就是空串，页脚不挂版本段 */
+  engineVersion: string;
+  /**
    * 用户故事系统站点信息（运行期 capabilities 下发）。null = 没配。
    */
   story: StoryLinks | null;
@@ -320,6 +327,8 @@ export const useTreeStore = create<TreeState>((set, get) => {
     serverReadOnly: false,
     canEdit: false,
     gitea: null,
+    appName: '逐日',
+    engineVersion: '',
     story: null,
     auth: { user: null, identity: null },
     panelId: null,
@@ -353,6 +362,9 @@ export const useTreeStore = create<TreeState>((set, get) => {
             serverReadOnly: caps.readOnly,
             canEdit: caps.canEdit ?? !caps.readOnly,
             gitea: caps.gitea ?? null,
+            // 老服务器不下发 app：沿用初始默认名，不把品牌位闪空
+            appName: caps.app?.name || '逐日',
+            engineVersion: caps.app?.engine ?? '',
             story: caps.story ?? null,
             sourceInfo: caps.source,
             // 老服务器不带 auth 字段：按「没登录」显示，顶栏不出现登录入口

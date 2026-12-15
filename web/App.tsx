@@ -6,6 +6,7 @@ import { EditPanel } from './components/EditPanel.tsx';
 import { DimensionSidebar } from './components/DimensionSidebar.tsx';
 import { Toasts } from './components/Toasts.tsx';
 import { TaskListView } from './components/TaskListView.tsx';
+import { AppFooter } from './components/AppFooter.tsx';
 import { GlobalShortcuts } from './components/GlobalShortcuts.tsx';
 import { ShortcutHelp } from './components/Shortcuts.tsx';
 import { useUiStore } from './store/uiStore.ts';
@@ -35,10 +36,20 @@ export function App() {
   const loadError = useTreeStore((s) => s.loadError);
   /** 看的是画布还是任务表（顶栏那个分段开关）。任务表是整页的，跟画布二选一。 */
   const view = useUiStore((s) => s.view);
+  // 这套部署自己的名字：浏览器标签页标题跟着它走（index.html 里是默认名）
+  const appName = useTreeStore((s) => s.appName);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 品牌名运行期才拿到：标签页标题和 iOS 主屏名都从默认「逐日」换成它
+  useEffect(() => {
+    document.title = `${appName} · OKR / Task`;
+    document
+      .querySelector('meta[name="apple-mobile-web-app-title"]')
+      ?.setAttribute('content', appName);
+  }, [appName]);
 
   /**
    * 登录失败时后端会跳回首页并带上 `?auth_error=<原因>`：弹一条 toast，然后
@@ -163,6 +174,7 @@ export function App() {
           </>
         )}
       </div>
+      <AppFooter />
       <Toasts />
     </div>
   );

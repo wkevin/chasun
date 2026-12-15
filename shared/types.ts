@@ -387,6 +387,14 @@ export interface Capabilities {
    * `canEdit`。要按身份拦操作是下一阶段的事。
    */
   auth: AuthInfo;
+  /**
+   * 这套部署自己的身份。
+   *
+   * `name` 是用户给自己这套系统起的名字（独立分发时来自用户项目
+   * package.json 的 `name`，或环境变量 `APP_NAME`），顶栏品牌位显示它；
+   * 没配就是默认名「逐日」。`engine` 是底下 chasun 引擎的版本，页脚版权行用。
+   */
+  app: { name: string; engine: string };
 }
 
 /**

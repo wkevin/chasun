@@ -29,6 +29,7 @@
 | `PORT` | `3001` | Express 监听端口 |
 | `READONLY` | 空 | 设成 `1`/`true`/`yes`/`on` 进入只读模式，见下 |
 | `DATA_DIR` | 空 | 数据根。设了它，`OKR.md` / `data/tasks.db` / `data/sessions.db` 的默认位置全落在这底下（部署时推荐）。单项仍可用 `MD_PATH` 等覆盖 |
+| `APP_NAME` | 数据根 `package.json` 的 `name`，再没有就是「逐日」 | 顶栏品牌位、浏览器标题显示的系统名。独立分发（`npx chasun init` 建出来的项目）默认自动取项目 package.json 的名字，想显示中文品牌名就配它 |
 | `GITEA_OAUTH_CLIENT_ID` | 空 | Gitea OAuth2 应用的 client id（**公开客户端**不用 secret）。不配 = 不能登录 / 不能以本人身份写评论，其余功能照常 |
 | `PUBLIC_URL` | `http://localhost:<PORT>/` | 浏览器看到的完整地址（挂在子路径 / 反代后面时填）。回调地址默认 = 它 + `api/auth/callback`，必须跟 Gitea 应用里登记的**逐字一致** |
 | `ISSUE_TEMPLATE_REQ` | `.gitea/ISSUE_TEMPLATE/feature-request.yaml` | 「提需求」入口用的 issue 模板路径。各仓库的模板文件名未必一样，可以改。**配成空值 = 没有这个模板**，那个入口就不出现 |

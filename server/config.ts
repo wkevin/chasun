@@ -265,6 +265,59 @@ function issueTemplate(envKey: string, fallback: string): string {
   return raw.trim();
 }
 
+/** 顶栏没配出名字时的默认品牌名 */
+export const DEFAULT_APP_NAME = '逐日';
+
+/**
+ * 从一份 package.json 内容里认系统名。
+ *
+ * 抽成纯函数：读盘 / JSON 解析这些外围不用进单测，单测只钉「什么算合法名字」。
+ * 口径跟 npm 包名对齐（含 scoped 名 `@scope/name`），挡住手滑写进去的怪东西。
+ */
+export function appNameFromPackage(pkg: unknown): string | null {
+  if (!pkg || typeof pkg !== 'object') return null;
+  const name = (pkg as { name?: unknown }).name;
+  if (typeof name !== 'string') return null;
+  const trimmed = name.trim();
+  if (!/^@?[\w.-]+(?:\/[\w.-]+)?$/.test(trimmed) || trimmed.length > 60) return null;
+  return trimmed;
+}
+
+/**
+ * 这套部署在顶栏显示什么名字：
+ *
+ *   1. `APP_NAME` 显式指定（想显示中文 / 品牌名就配它，最高优先）；
+ *   2. 数据根 `package.json` 的 `name` —— 独立分发时 CLI 把 `DATA_DIR` 指到
+ *      用户自己的项目目录（如 `my-okr/`），那份 package.json 的 name 就是系统名；
+ *   3. 都没有 → 默认「逐日」（在 chasun 仓库里直接 npm start 的开发场景）。
+ */
+function resolveAppName(): string {
+  const explicit = process.env.APP_NAME?.trim();
+  if (explicit) return explicit.slice(0, 60);
+  try {
+    const file = path.join(DATA_ROOT, 'package.json');
+    if (existsSync(file)) {
+      const fromPkg = appNameFromPackage(JSON.parse(readFileSync(file, 'utf-8')));
+      if (fromPkg) return fromPkg;
+    }
+  } catch {
+    /* 文件读不懂 / 不是合法 JSON：当没配，落默认名 */
+  }
+  return DEFAULT_APP_NAME;
+}
+
+/** chasun 引擎自己的版本（APP_ROOT/package.json）；读不到给空串，页脚就不挂版本段 */
+function resolveEngineVersion(): string {
+  try {
+    const pkg = JSON.parse(readFileSync(path.join(APP_ROOT, 'package.json'), 'utf-8')) as {
+      version?: unknown;
+    };
+    return typeof pkg.version === 'string' && pkg.version ? pkg.version : '';
+  } catch {
+    return '';
+  }
+}
+
 export const config = {
   /** Express 端口 */
   port: Number(process.env.PORT ?? 3001),
@@ -277,6 +330,13 @@ export const config = {
    * 谁能连上就能改写 OKR.md。绑到回环上，它就只接受 nginx 的转发。
    */
   host: process.env.HOST || undefined,
+  /**
+   * 这套部署自己的名字（顶栏品牌位、文档标题）。
+   * APP_NAME 或数据根 package.json 的 name，都没有就是「逐日」。
+   */
+  appName: resolveAppName(),
+  /** chasun 引擎版本（页脚版权行的「由谁驱动」） */
+  engineVersion: resolveEngineVersion(),
   /** OKR.md 数据源路径 */
   mdPath: process.env.MD_PATH ?? path.join(DATA_ROOT, 'OKR.md'),
   /**

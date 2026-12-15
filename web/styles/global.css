@@ -704,6 +704,23 @@ body {
   min-height: 0;
 }
 
+/* ---------- 页脚：一行小字的版权 / 归属 ---------- */
+
+.app-footer {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 2px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .canvas {
   position: relative;
   flex: 1;
