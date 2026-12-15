@@ -1,0 +1,33 @@
+name: CI
+
+# 非 main 分支的每次推送跑类型检查和测试；
+# main 的校验由 release.yml 负责，避免重复。
+on:
+  push:
+    branches-ignore:
+      - main
+
+concurrency:
+  # 同一分支连推多次时只保留最新一次
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
