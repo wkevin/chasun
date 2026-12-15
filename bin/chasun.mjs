@@ -40,7 +40,7 @@ init 选项：
 跑起来：
   npx chasun init my-okr
   cd my-okr
-  # 编辑 .env，填 OKR_GITEA_SERVER / OKR_GITEA_REPO
+  # 编辑 .env，填 GITEA_SERVER / GITEA_REPO
   npm install
   npm start
 `;
@@ -147,8 +147,8 @@ function init(argv) {
       content = content.split(key).join(value);
     }
     if (destName === '.env') {
-      if (opts.giteaUrl) content = setEnvValue(content, 'OKR_GITEA_SERVER', opts.giteaUrl);
-      if (opts.repo) content = setEnvValue(content, 'OKR_GITEA_REPO', opts.repo);
+      if (opts.giteaUrl) content = setEnvValue(content, 'GITEA_SERVER', opts.giteaUrl);
+      if (opts.repo) content = setEnvValue(content, 'GITEA_REPO', opts.repo);
     }
     // 先按 0600 建出来，再补一次 chmod（覆盖已有文件时 mode 不会生效）
     writeFileSync(dest, content, { mode: 0o600 });
@@ -160,7 +160,7 @@ function init(argv) {
   console.log(`\n已在 ${rel}/ 建好项目（chasun v${pkg.version}）\n`);
   console.log('下一步：');
   if (rel !== '.') console.log(`  cd ${cdArg}`);
-  console.log('  编辑 .env，填 OKR_GITEA_SERVER / OKR_GITEA_REPO（私有仓库再填 OKR_GITEA_TOKEN）');
+  console.log('  编辑 .env，填 GITEA_SERVER / GITEA_REPO（私有仓库再填 GITEA_TOKEN）');
   console.log('  npm install');
   console.log('  npm start');
   console.log('\n然后打开 http://localhost:3001\n');
@@ -218,9 +218,9 @@ function start(args) {
   // 数据根默认 = 当前目录；但 `.env` 里写了就让它说了算（子进程的 loadDotEnv
   // 不会覆盖已经存在的环境变量，所以这里不能抢先用默认值把它顶掉）。
   const env = { ...process.env };
-  const dataDir = process.env.OKR_DATA_DIR?.trim();
-  if (dataDir) env.OKR_DATA_DIR = dataDir;
-  else if (!dotenv.has('OKR_DATA_DIR')) env.OKR_DATA_DIR = cwd;
+  const dataDir = process.env.DATA_DIR?.trim();
+  if (dataDir) env.DATA_DIR = dataDir;
+  else if (!dotenv.has('DATA_DIR')) env.DATA_DIR = cwd;
 
   const backupDir = process.env.BACKUP_DIR?.trim();
   if (backupDir) env.BACKUP_DIR = backupDir;
@@ -229,13 +229,13 @@ function start(args) {
   if (!existsSync(path.join(cwd, '.env'))) {
     warn('当前目录没有 .env；没有 Gitea 地址时任务表不会同步（画布仍可用）');
   } else {
-    const server = dotenv.get('OKR_GITEA_SERVER') ?? '';
-    const repo = dotenv.get('OKR_GITEA_REPO') ?? '';
+    const server = dotenv.get('GITEA_SERVER') ?? '';
+    const repo = dotenv.get('GITEA_REPO') ?? '';
     if (server.includes('your-gitea.example.com') || repo === 'owner/repo') {
       warn('.env 里还是示例值（your-gitea.example.com / owner/repo），记得改成自己的 Gitea');
     }
   }
-  if (!dotenv.has('OKR_PATH') && !process.env.OKR_PATH && !existsSync(path.join(cwd, 'OKR.md'))) {
+  if (!dotenv.has('MD_PATH') && !process.env.MD_PATH && !existsSync(path.join(cwd, 'OKR.md'))) {
     warn('当前目录没有 OKR.md；画布会是空态（可以先 cp 模板里的 OKR.md）');
   }
 

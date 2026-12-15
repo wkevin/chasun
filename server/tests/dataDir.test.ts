@@ -22,8 +22,8 @@ const makeDir = (): string => {
 afterEach(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
   dirs = [];
-  delete process.env.OKR_DATA_DIR;
-  delete process.env.OKR_TASK_DB;
+  delete process.env.DATA_DIR;
+  delete process.env.TASK_DB;
   vi.resetModules();
 });
 
@@ -51,7 +51,7 @@ function legacyRoot(): string {
 describe('数据目录布局', () => {
   it('数据库默认在 data/ 下', async () => {
     const dir = makeDir();
-    process.env.OKR_DATA_DIR = dir;
+    process.env.DATA_DIR = dir;
     vi.resetModules();
     const { config } = await import('../config.ts');
     expect(config.taskDbPath).toBe(join(dir, 'data', 'tasks.db'));
@@ -60,7 +60,7 @@ describe('数据目录布局', () => {
 
   it('旧布局的文件自动挪进 data/（连 WAL 旁车一起）', async () => {
     const dir = legacyRoot();
-    process.env.OKR_DATA_DIR = dir;
+    process.env.DATA_DIR = dir;
     vi.resetModules();
     await import('../config.ts');
 
@@ -74,7 +74,7 @@ describe('数据目录布局', () => {
     const dir = legacyRoot();
     mkdirSync(join(dir, 'data'), { recursive: true });
     writeFileSync(join(dir, 'data', 'tasks.db'), 'new');
-    process.env.OKR_DATA_DIR = dir;
+    process.env.DATA_DIR = dir;
     vi.resetModules();
     await import('../config.ts');
 
@@ -93,7 +93,7 @@ describe('数据目录布局', () => {
     holder.exec('PRAGMA busy_timeout = 200;');
     holder.exec('BEGIN EXCLUSIVE;');
 
-    process.env.OKR_DATA_DIR = dir;
+    process.env.DATA_DIR = dir;
     vi.resetModules();
     await import('../config.ts');
 
@@ -105,8 +105,8 @@ describe('数据目录布局', () => {
   it('显式指定了库路径就不搬（用户自己说了算）', async () => {
     const dir = legacyRoot();
     const custom = join(dir, 'custom', 'tasks.db');
-    process.env.OKR_DATA_DIR = dir;
-    process.env.OKR_TASK_DB = custom;
+    process.env.DATA_DIR = dir;
+    process.env.TASK_DB = custom;
     vi.resetModules();
     const { config } = await import('../config.ts');
 

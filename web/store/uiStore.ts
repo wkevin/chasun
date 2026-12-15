@@ -62,6 +62,14 @@ export interface UiState {
    * 那个还留着的次数会让人一打开就被抢走焦点。
    */
   taskCommentFocus: { task: number; token: number } | null;
+  /**
+   * 任务表：**置顶的任务编号**。
+   *
+   * 这是**个人视图偏好**，不是任务本身的属性 —— 只存浏览器本地
+   * （`localStorage`），不写服务器：否则一个人置顶，别人的任务表也跟着变。
+   * 换浏览器 / 清缓存就没了，这正是想要的「各看各的」。
+   */
+  taskPinned: number[];
   toggleMinimap: () => void;
   setView: (view: AppView) => void;
   setTaskQuery: (q: string) => void;
@@ -70,6 +78,8 @@ export interface UiState {
   setTaskSelected: (n: number | null) => void;
   setTaskExpanded: (n: number | null) => void;
   setTaskCommentFocus: (f: { task: number; token: number } | null) => void;
+  /** 置顶 / 取消置顶一条任务（只改本地偏好，不碰服务器） */
+  toggleTaskPinned: (n: number) => void;
   setHelpOpen: (open: boolean) => void;
   setAboutOpen: (open: boolean) => void;
   setPanelWidth: (w: number) => void;
@@ -170,6 +180,30 @@ function loadSidebarWidth(): number {
   return Number.isFinite(n) ? clampSidebar(n) : SIDEBAR_WIDTH_DEFAULT;
 }
 
+const PINNED_KEY = 'pinnedTasks';
+
+/**
+ * 本浏览器置顶的任务编号。
+ *
+ * 坏值（手改过 / 旧格式）当没置顶：一条任务都不该因为读不懂存储而消失。
+ * 去重 + 只留正整数，跟任务编号的口径一致。
+ */
+function loadPinned(): number[] {
+  const raw = readSetting(PINNED_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return [
+      ...new Set(
+        parsed.filter((n): n is number => Number.isInteger(n) && n > 0)
+      ),
+    ];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * `subscribeWithSelector`：让订阅者能「只听自己关心的那一部分」。
  *
@@ -192,6 +226,7 @@ const uiCreator: StateCreator<UiState> = (set) => ({
   taskSelected: null,
   taskExpanded: null,
   taskCommentFocus: null,
+  taskPinned: loadPinned(),
   toggleMinimap: () => set((s) => ({ showMinimap: !s.showMinimap })),
   setView: (view) => {
     set({ view });
@@ -203,6 +238,12 @@ const uiCreator: StateCreator<UiState> = (set) => ({
   setTaskSelected: (taskSelected) => set({ taskSelected }),
   setTaskExpanded: (taskExpanded) => set({ taskExpanded }),
   setTaskCommentFocus: (taskCommentFocus) => set({ taskCommentFocus }),
+  toggleTaskPinned: (n) => {
+    const cur = useUiStore.getState().taskPinned;
+    const next = cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n];
+    set({ taskPinned: next });
+    writeSetting(PINNED_KEY, JSON.stringify(next));
+  },
   setHelpOpen: (open) => set({ helpOpen: open }),
   setAboutOpen: (open) => set({ aboutOpen: open }),
   setPanelWidth: (w) => {

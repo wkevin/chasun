@@ -2,7 +2,7 @@
  * 顶栏：数据出处、保存状态、快捷键入口。
  *
  * 这里刻意只有"看"和"跳"的东西。**没有编辑开关**：能不能编辑由服务器决定
- * （`OKR_READONLY`，运行时，经 `/api/capabilities` 的 `canEdit` 下发）。
+ * （`READONLY`，运行时，经 `/api/capabilities` 的 `canEdit` 下发）。
  * 不能编辑时界面上一条编辑入口都不出现。
  * **没有备份还原**：每次写盘前的备份照旧由服务器留着（`GET /api/backups` +
  * `POST /api/restore` 还在），只是没有界面入口 —— 需要时走接口，不必在顶栏
@@ -94,19 +94,22 @@ export function Toolbar() {
   // 没配 Gitea 就没有「在 Gitea 打开仓库」这个图标
   const gitea = useTreeStore((s) => s.gitea);
   const giteaRepoUrlValue = gitea ? `${gitea.web}/${gitea.repo}` : null;
+  // 这套部署自己的名字（独立分发时来自用户项目 package.json 的 name）
+  const appName = useTreeStore((s) => s.appName);
 
   return (
     <header className="toolbar">
       <div className="toolbar-row">
         <div className="toolbar-left">
-          {/* 系统名（英文 chasun，界面只用中文「逐日」）。左边那枚「日轨」标志
-              见 global.css 的 .toolbar-brand::before：透明 PNG 当遮罩、颜色跟文字走。 */}
+          {/* 系统名：独立分发后显示这套部署自己的名字（capabilities 下发），
+              没配就是默认名「逐日」。左边那枚「日轨」标志见 global.css 的
+              .toolbar-brand::before：透明 PNG 当遮罩、颜色跟文字走。 */}
           <strong
             className="toolbar-brand"
-            title="逐日 (chasun)"
+            title={appName}
             style={{ '--logo-mark': `url("${logoMarkUrl}")` } as CSSProperties}
           >
-            逐日
+            {appName}
           </strong>
           {/*
             OKR / 任务表：同一个东西的两种看法（树 vs 表），所以是分段开关，

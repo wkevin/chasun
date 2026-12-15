@@ -1,7 +1,7 @@
 /**
  * API 集成测试（supertest 驱动真实 app + 真实文件锁 + 真实磁盘写）。
  *
- * 隔离：OKR_PATH / BACKUP_DIR 指向 server/tests/.tmp/ 下的副本，
+ * 隔离：MD_PATH / BACKUP_DIR 指向 server/tests/.tmp/ 下的副本，
  *      绝不触碰项目根目录的 OKR.md。
  */
 
@@ -21,39 +21,39 @@ let ORIGINAL: string;
 /** 必须在引入 config.ts 之前设置，config 在模块求值时就固化了路径 */
 function bootstrap() {
   tmpDir = mkdtempSync(join(tmpdir(), 'okr-api-test-'));
-  process.env.OKR_PATH = join(tmpDir, 'OKR.md');
+  process.env.MD_PATH = join(tmpDir, 'OKR.md');
   process.env.BACKUP_DIR = join(tmpDir, 'backups');
-  // config.ts 会加载真实 .env，那里的 OKR_GITEA_TOKEN 会漏进来；这里钉成空串，
+  // config.ts 会加载真实 .env，那里的 GITEA_TOKEN 会漏进来；这里钉成空串，
   // 让「没配 token → 400」的用例不依赖机器上有没有 .env。
-  process.env.OKR_GITEA_TOKEN = '';
+  process.env.GITEA_TOKEN = '';
   // 站点配好、只缺 token：让上面那条用例测的确实是 token 分支。
-  process.env.OKR_GITEA_SERVER = 'http://gitea.example/api/v1';
-  process.env.OKR_GITEA_REPO = 'owner/repo';
+  process.env.GITEA_SERVER = 'http://gitea.example/api/v1';
+  process.env.GITEA_REPO = 'owner/repo';
 }
 
 const app = await (async () => {
   bootstrap();
   ORIGINAL = readFileSync(FIXTURE, 'utf-8');
-  copyFileSync(FIXTURE, process.env.OKR_PATH!);
+  copyFileSync(FIXTURE, process.env.MD_PATH!);
   const { createApp } = await import('../app.ts');
   return createApp();
 })();
 
-const mdPath = process.env.OKR_PATH!;
+const mdPath = process.env.MD_PATH!;
 const readMD = () => readFileSync(mdPath, 'utf-8');
 
 /**
  * 只读模式的 app 实例。
  *
  * `config.readOnly` 在模块求值时就固化了，所以必须 resetModules 后重新 import，
- * 才能拿到一份 `readOnly: true` 的 config。数据路径不变（同一个 OKR_PATH）。
+ * 才能拿到一份 `readOnly: true` 的 config。数据路径不变（同一个 MD_PATH）。
  */
 const roApp = await (async () => {
-  process.env.OKR_READONLY = '1';
+  process.env.READONLY = '1';
   vi.resetModules();
   const { createApp } = await import('../app.ts');
   const instance = createApp();
-  process.env.OKR_READONLY = '';
+  process.env.READONLY = '';
   return instance;
 })();
 
@@ -109,7 +109,7 @@ describe('GET /api/node/:id', () => {
 });
 
 describe('GET /api/gitea-issues', () => {
-  it('没配 OKR_GITEA_TOKEN 时回 400（前端那边就是"没取到 Gitea issue"）', async () => {
+  it('没配 GITEA_TOKEN 时回 400（前端那边就是"没取到 Gitea issue"）', async () => {
     const res = await request(app).get('/api/gitea-issues').expect(400);
     expect(res.body.ok).toBe(false);
     expect(res.body.error.code).toBe('GITEA_NO_TOKEN');
@@ -319,9 +319,9 @@ describe('并发写', () => {
 
 /**
  * 只读模式。config 在模块求值时就固化了 readOnly，所以要另起一个进程级实例：
- * 设好 OKR_READONLY 再动态 import 一份新的 app（vitest 的模块缓存用 query 绕过）。
+ * 设好 READONLY 再动态 import 一份新的 app（vitest 的模块缓存用 query 绕过）。
  */
-describe('只读模式 (OKR_READONLY=1)', () => {
+describe('只读模式 (READONLY=1)', () => {
   it('capabilities 报告 readOnly=true，且所有写接口 403、文件零改动', async () => {
     const before = readMD();
 
@@ -353,5 +353,15 @@ describe('只读模式 (OKR_READONLY=1)', () => {
   it('读写模式下 capabilities 报告 readOnly=false', async () => {
     const caps = await request(app).get('/api/capabilities').expect(200);
     expect(caps.body.data.readOnly).toBe(false);
+  });
+
+  it('capabilities 带部署身份：名字 + chasun 引擎版本', async () => {
+    const caps = await request(app).get('/api/capabilities').expect(200);
+    const { app: appInfo } = caps.body.data as {
+      app: { name: string; engine: string };
+    };
+    // 测试环境的数据根没有 package.json、也没配 APP_NAME → 默认名
+    expect(appInfo.name).toBe('逐日');
+    expect(appInfo.engine).toMatch(/^\d+\.\d+\.\d+/);
   });
 });

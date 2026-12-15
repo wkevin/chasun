@@ -52,7 +52,7 @@
 ```bash
 npx chasun init my-okr
 cd my-okr
-# 编辑 .env，填 OKR_GITEA_SERVER / OKR_GITEA_REPO（任务从这台 Gitea 来）
+# 编辑 .env，填 GITEA_SERVER / GITEA_REPO（任务从这台 Gitea 来）
 npm install
 npm start
 ```
@@ -61,7 +61,7 @@ npm start
 
 - 需要 **Node ≥ 22.13**（任务表用了 `node:sqlite`）。
 - 脚手架只铺文件，不替你跑 `npm install`；`.env` 里至少要有 Gitea 地址和仓库。
-- 只想看、不想让人改：`OKR_READONLY=1 npm start`。编辑入口会消失，写接口一律 403。
+- 只想看、不想让人改：`READONLY=1 npm start`。编辑入口会消失，写接口一律 403。
 - Gitea OAuth 登录是可选的：登录后可以用本人身份往 issue 写评论，不登录不影响其它功能。
 
 > 包还没发布到 registry 时，可以 `node bin/chasun.mjs init my-okr` 从源码铺项目；本地试装见 [doc/development.md](./doc/development.md)。

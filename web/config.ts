@@ -18,7 +18,7 @@ import type { Capabilities } from '../shared/types.ts';
  *
  * 预算怎么分给各条 KR，见 shared/krBudget.ts。
  */
-export const KR_BUDGET = normalizeKrBudget(import.meta.env.OKR_KR_LINES);
+export const KR_BUDGET = normalizeKrBudget(import.meta.env.KR_LINES);
 
 /**
  * DOM 长度护栏：正文再长也只往 DOM 里放这么多字。

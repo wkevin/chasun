@@ -36,6 +36,11 @@ export interface SessionStore {
   create(user: { login: string; name: string }, token: string, ttlSeconds: number, now: number): SessionRecord;
   /** 取一条还在有效期内的会话；没有 / 过期 = null */
   get(id: string, now: number): SessionRecord | null;
+  /**
+   * 滑动续期：把过期时间改到 `expiresAt`（毫秒）。
+   * 会话不存在 / 已过期 = null（不给已死的会话借尸还魂）。
+   */
+  touch(id: string, expiresAt: number, now: number): SessionRecord | null;
   /** 删一条（退出登录）。没有也不报错 */
   delete(id: string): void;
   close(): void;
@@ -93,6 +98,16 @@ export function createMemorySessionStore(): SessionStore {
       }
       return rec;
     },
+    touch(id, expiresAt, now) {
+      const rec = rows.get(id);
+      if (!rec || rec.expiresAt <= now) {
+        if (rec) rows.delete(id);
+        return null;
+      }
+      rec.expiresAt = expiresAt;
+      rows.set(id, rec);
+      return rec;
+    },
     delete(id) {
       rows.delete(id);
     },
@@ -127,6 +142,7 @@ function createSqliteSessionStore(dbPath: string): SessionStore {
     'INSERT INTO sessions (id, login, name, token, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)'
   );
   const select = db.prepare('SELECT * FROM sessions WHERE id = ? AND expires_at > ?');
+  const touch = db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ? AND expires_at > ?');
   const remove = db.prepare('DELETE FROM sessions WHERE id = ?');
   const prune = db.prepare('DELETE FROM sessions WHERE expires_at <= ?');
 
@@ -154,6 +170,11 @@ function createSqliteSessionStore(dbPath: string): SessionStore {
       return rec;
     },
     get(id, now) {
+      const row = select.get(id, now);
+      return row ? toRecord(row) : null;
+    },
+    touch(id, expiresAt, now) {
+      touch.run(expiresAt, id, now);
       const row = select.get(id, now);
       return row ? toRecord(row) : null;
     },
@@ -190,6 +211,7 @@ export function openSessionStore(dbPath: string, opts: { memory?: boolean } = {}
   return {
     create: (user, token, ttlSeconds, now) => use().create(user, token, ttlSeconds, now),
     get: (id, now) => use().get(id, now),
+    touch: (id, expiresAt, now) => use().touch(id, expiresAt, now),
     delete: (id) => use().delete(id),
     close: () => inner?.close(),
   };

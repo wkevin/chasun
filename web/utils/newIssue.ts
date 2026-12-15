@@ -7,7 +7,7 @@
  *
  * **模板文件名可配**：各仓库 `.gitea/ISSUE_TEMPLATE/` 里的文件名未必一样
  * （有人叫 `feature.yml`、有人叫 `需求.yaml`），所以路径由服务器在**运行期**
- * 下发（`OKR_ISSUE_TEMPLATE_REQ` / `OKR_ISSUE_TEMPLATE_BUG`），
+ * 下发（`ISSUE_TEMPLATE_REQ` / `ISSUE_TEMPLATE_BUG`），
  * 下面的默认值只是兜底。某一类配成空 = 没这个模板 → 那个入口不出现。
  */
 import { getGitea, getIssueTemplates } from '../config.ts';

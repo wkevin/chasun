@@ -7,7 +7,7 @@
  * 只读详情永远能开（服务器只读、大屏演示照样要看内容），只是编辑态进不去。
  *
  * 能不能编辑只看**服务器**（`GET /api/capabilities` 的 `canEdit`，当前 = 没开
- * `OKR_READONLY`）。不再看构建期：独立分发后，别人 `vite build` 出来的产物
+ * `READONLY`）。不再看构建期：独立分发后，别人 `vite build` 出来的产物
  * 也要能编辑 OKR.md —— 「这份产物是不是开发版」不该决定装完能不能用。
  *
  * UI 上一律走 `useCanEdit()`，不能编辑时不出现任何编辑入口。
@@ -103,7 +103,7 @@ interface TreeState {
   issuesLoading: boolean;
 
   /**
-   * 服务器是否只读（`OKR_READONLY=1`）。
+   * 服务器是否只读（`READONLY=1`）。
    */
   serverReadOnly: boolean;
   /**
@@ -115,6 +115,13 @@ interface TreeState {
    * Gitea 站点信息（运行期 capabilities 下发）。null = 没配，链接降级成纯文本。
    */
   gitea: GiteaLinks | null;
+  /**
+   * 这套部署自己的名字（顶栏品牌位）。capabilities 下发；老服务器不带这字段
+   * 时沿用默认名「逐日」。
+   */
+  appName: string;
+  /** chasun 引擎版本（页脚版权行）；老服务器不下发就是空串，页脚不挂版本段 */
+  engineVersion: string;
   /**
    * 用户故事系统站点信息（运行期 capabilities 下发）。null = 没配。
    */
@@ -320,6 +327,8 @@ export const useTreeStore = create<TreeState>((set, get) => {
     serverReadOnly: false,
     canEdit: false,
     gitea: null,
+    appName: '逐日',
+    engineVersion: '',
     story: null,
     auth: { user: null, identity: null },
     panelId: null,
@@ -353,6 +362,9 @@ export const useTreeStore = create<TreeState>((set, get) => {
             serverReadOnly: caps.readOnly,
             canEdit: caps.canEdit ?? !caps.readOnly,
             gitea: caps.gitea ?? null,
+            // 老服务器不下发 app：沿用初始默认名，不把品牌位闪空
+            appName: caps.app?.name || '逐日',
+            engineVersion: caps.app?.engine ?? '',
             story: caps.story ?? null,
             sourceInfo: caps.source,
             // 老服务器不带 auth 字段：按「没登录」显示，顶栏不出现登录入口

@@ -21,22 +21,22 @@ let tmpDir: string;
 
 function bootstrap() {
   tmpDir = mkdtempSync(join(tmpdir(), 'okr-gitea-test-'));
-  process.env.OKR_PATH = join(tmpDir, 'OKR.md');
+  process.env.MD_PATH = join(tmpDir, 'OKR.md');
   process.env.BACKUP_DIR = join(tmpDir, 'backups');
-  process.env.OKR_GITEA_TOKEN = 'secret-token';
-  process.env.OKR_GITEA_SERVER = 'http://gitea.example/api/v1';
-  process.env.OKR_GITEA_REPO = 'owner/repo';
+  process.env.GITEA_TOKEN = 'secret-token';
+  process.env.GITEA_SERVER = 'http://gitea.example/api/v1';
+  process.env.GITEA_REPO = 'owner/repo';
 }
 
 const app = await (async () => {
   bootstrap();
-  copyFileSync(FIXTURE, process.env.OKR_PATH!);
+  copyFileSync(FIXTURE, process.env.MD_PATH!);
   const { createApp } = await import('../app.ts');
   return createApp();
 })();
 
 afterAll(() => {
-  delete process.env.OKR_GITEA_TOKEN;
+  delete process.env.GITEA_TOKEN;
   if (tmpDir && existsSync(tmpDir)) rmSync(tmpDir, { recursive: true, force: true });
 });
 

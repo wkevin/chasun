@@ -1,9 +1,9 @@
 /**
  * 卡面上「KR 区总共几行」。
  *
- * 纯展示参数，**构建期**烤进产物，机制和 `OKR_BASE` 一模一样：
- * vite.config.ts 用 loadEnv 读 `.env` / `.env.<mode>` 里的 `OKR_KR_LINES`，
- * 再 define 进 `import.meta.env.OKR_KR_LINES`；运行时（server/）不参与这件事。
+ * 纯展示参数，**构建期**烤进产物，机制和 `CHASUN_BASE` 一模一样：
+ * vite.config.ts 用 loadEnv 读 `.env` / `.env.<mode>` 里的 `KR_LINES`，
+ * 再 define 进 `import.meta.env.KR_LINES`；运行时（server/）不参与这件事。
  * 解析规则放在这里，是为了让 vite.config.ts（Node）和前端（浏览器）
  * 认同一份 —— 两边各自 parse 一次，早晚会对不上。
  *

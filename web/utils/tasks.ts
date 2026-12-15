@@ -154,6 +154,32 @@ export function dimensionOfSortKey(key: TaskSortKey): string | null {
   return key.startsWith('dim:') ? key.slice(4) : null;
 }
 
+/** 没人置顶时用的空集合：省得每次调用都 new 一个 */
+const NO_PINNED: ReadonlySet<number> = new Set();
+
+/**
+ * 列表排序：**置顶的永远在最前**，且不随排序方向翻到末尾 ——
+ * 「置顶」的意思就是「不管怎么排都先看它」。置顶组内部和其余任务
+ * 再各自按当前列、当前方向排。
+ *
+ * `pinned` 是本浏览器的置顶编号（`uiStore.taskPinned`，存在 localStorage）——
+ * 置顶是个人视图偏好，不是任务数据，所以不在这里读 store，由调用方传进来。
+ */
+export function sortTasks(
+  tasks: readonly TaskSummary[],
+  key: TaskSortKey,
+  dir: 'asc' | 'desc',
+  pinned: ReadonlySet<number> = NO_PINNED
+): TaskSummary[] {
+  return [...tasks].sort((a, b) => {
+    const ap = pinned.has(a.number);
+    const bp = pinned.has(b.number);
+    if (ap !== bp) return ap ? -1 : 1;
+    const r = compareTasks(a, b, key);
+    return dir === 'asc' ? r : -r;
+  });
+}
+
 /** 「这条最近什么时候动过」：Gitea 的更新时间优先，其次本地改字段的时间 */
 export function timeOf(task: TaskSummary): number {
   const iso = task.giteaUpdatedAt || task.updatedAt;

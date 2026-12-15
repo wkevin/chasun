@@ -2,8 +2,8 @@
  * 服务端拉 Gitea issue（任务表同步的数据源）。
  *
  * 浏览器直读 Gitea 带不了 token、还会被 CORS 挡，所以一律由后端代取；
- * 任务表同步用的是同一套凭据（`OKR_GITEA_SERVER` / `OKR_GITEA_REPO` /
- * `OKR_GITEA_TOKEN`）。没配 token 就抛 `GiteaNotConfiguredError` ——
+ * 任务表同步用的是同一套凭据（`GITEA_SERVER` / `GITEA_REPO` /
+ * `GITEA_TOKEN`）。没配 token 就抛 `GiteaNotConfiguredError` ——
  * 任务表会保留库里已有的数据，只是这次没更新。
  */
 
@@ -73,12 +73,12 @@ export async function fetchAllGiteaIssues(
 ): Promise<{ issues: GiteaIssue[]; errors: string[] }> {
   if (!config.giteaServer || !config.giteaRepo) {
     throw new GiteaNotConfiguredError(
-      '服务器没配 OKR_GITEA_SERVER / OKR_GITEA_REPO，无法从 Gitea 同步任务（库里已有的数据照常显示）'
+      '服务器没配 GITEA_SERVER / GITEA_REPO，无法从 Gitea 同步任务（库里已有的数据照常显示）'
     );
   }
   if (!config.giteaToken) {
     throw new GiteaNotConfiguredError(
-      '服务器没配 OKR_GITEA_TOKEN，无法从 Gitea 同步任务（库里已有的数据照常显示）'
+      '服务器没配 GITEA_TOKEN，无法从 Gitea 同步任务（库里已有的数据照常显示）'
     );
   }
 
@@ -186,7 +186,7 @@ export async function postIssueComment(
   fetchImpl: FetchLike = fetch
 ): Promise<GiteaComment> {
   if (!config.giteaServer || !config.giteaRepo) {
-    throw new GiteaApiError(400, '服务器没配 OKR_GITEA_SERVER / OKR_GITEA_REPO，不能写评论');
+    throw new GiteaApiError(400, '服务器没配 GITEA_SERVER / GITEA_REPO，不能写评论');
   }
   const url = `${config.giteaServer}/repos/${config.giteaRepo}/issues/${number}/comments`;
   const up = await fetchImpl(url, {

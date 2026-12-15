@@ -6,7 +6,7 @@
 完整的 Jenkins 打包 / 制品库流程见根目录 [`DEPLOY.md`](../DEPLOY.md)，本文只讲运行时拓扑。
 
 > 线上这份产物是**只读**的：编辑入口在构建期就没有了（`npm run build`）。
-> 要“接口也不许写”，给 `.env` 加一行 `OKR_READONLY=1`（见 [configuration.md](./configuration.md)）。
+> 要“接口也不许写”，给 `.env` 加一行 `READONLY=1`（见 [configuration.md](./configuration.md)）。
 
 ## 1. Express（systemd）
 
@@ -32,10 +32,10 @@ WantedBy=multi-user.target
 # /etc/okr-md.env
 HOST=127.0.0.1          # 只绑回环：这个服务没有鉴权，谁连上就能改 OKR.md
 PORT=3001
-OKR_PATH=/srv/okr/OKR.md
+MD_PATH=/srv/okr/OKR.md
 BACKUP_DIR=/srv/okr/backups
-OKR_READONLY=1          # 只给人看就留着；要能改就删掉这行
-OKR_GITEA_TOKEN=xxx     # 仓库要 token 才配（私有 / 鉴权）；公开仓库留空即可
+READONLY=1          # 只给人看就留着；要能改就删掉这行
+GITEA_TOKEN=xxx     # 仓库要 token 才配（私有 / 鉴权）；公开仓库留空即可
 ```
 
 ```bash
@@ -103,7 +103,7 @@ nginx -t && systemctl reload nginx
 `location /api/` 是前缀匹配，比 `location /` 长，所以 `/api/*` 不会被
 `try_files` 抢走，顺序不用调。
 
-### 挂到子路径（`OKR_BASE=/chasun/`）
+### 挂到子路径（`CHASUN_BASE=/chasun/`）
 
 构建产物用相对 base，挂载路径在**运行期**决定：Express 发 `index.html` 时注入
 `<base href="/chasun/">` 和 `window.__OKR_BASE__`，所以换子路径只改 `.env`、
@@ -123,13 +123,26 @@ systemctl restart okr-md        # 后端也要重启（tsx 直接跑 TS，没有
 
 > 数据库的版本升级在**服务启动时自动完成**（按版本阶梯升到当前版）。
 > 换机器 / 搬数据：把**数据根整个拷过去**（`OKR.md`、`data/`、`backups/`），
-> 新机器上把 `OKR_DATA_DIR` 指到它 —— `data/` 要整个拷，任务表是 WAL 模式，
+> 新机器上把 `DATA_DIR` 指到它 —— `data/` 要整个拷，任务表是 WAL 模式，
 > 只拷 `tasks.db` 会丢掉 `-wal` 里的数据。
 
 HTTPS 交给 nginx 终结就行，浏览器只跟 nginx 说话，不存在混合内容的问题。
 **这个服务没有授权**：谁能连上就能改写 OKR.md —— 线上那份产物没有编辑入口
-（构建期定的），要连接口也堵住就设 `OKR_READONLY=1`。登录（见下）只解决
+（构建期定的），要连接口也堵住就设 `READONLY=1`。登录（见下）只解决
 「你是谁」；目前只有一件事要登录：**往 issue 上写评论**（读评论不用 —— 详情里根本不拉评论）。
+
+## 系统名与页脚
+
+顶栏品牌位显示的是**这套部署自己的名字**，来源按优先级：
+
+1. 环境变量 `APP_NAME`（想显示中文品牌名就配它）；
+2. 数据根 `package.json` 的 `name` —— `npx chasun init` 建出来的项目
+   （如 `my-okr/`）自动生效，零配置；
+3. 都没有就是默认名「逐日」（在 chasun 仓库里直接开发的场景）。
+
+名字经 `/api/capabilities` 运行期下发，改名只需重启，不用重新构建；浏览器标签页标题
+会一起换。页面底部有一行小字页脚：版权年份 + 系统名，并注明由逐日（chasun）引擎驱动
+及其版本号。
 
 ## 登录（Gitea 账户）
 
@@ -154,27 +167,33 @@ GET  /api/auth/me        当前登录的人 + 他在 Gitea 里的身份
 `siteAdmin` / `teams` 一并返回。**不能**用仓库级的 collaborator permission ——
 示例组织的团队是「仓库级 none + 单元级授权」，那个接口对 Dev 团队的人全返回 `none`。
 
-**会话存在服务端**（SQLite，默认放在数据根的 `data/sessions.db`，`OKR_SESSION_DB` 可改）：
-cookie 是签了名的（HMAC-SHA256，`OKR_SESSION_SECRET`），但里面**只有会话 id** ——
+**会话存在服务端**（SQLite，默认放在数据根的 `data/sessions.db`，`SESSION_DB` 可改）：
+cookie 是签了名的（HMAC-SHA256，`SESSION_SECRET`），但里面**只有会话 id** ——
 是谁、token 是什么都在库里。退出登录就删掉那一行，留着旧 cookie 也没用。
+
+**滑动续期**：会话默认 7 天有效（`SESSION_TTL`），但不是从登录那一刻硬倒计时 ——
+已登录的请求在剩余有效期不足一半时会自动顺延一个 TTL（库记录和 cookie 一起更新），
+天天用就不会掉线；只有持续闲置满 TTL 才需要重新登录。另有绝对寿命
+`SESSION_ABSOLUTE_TTL`（默认 30 天，设 `0` 关闭）：不管中间怎么续，从首次登录起
+超过它必须重登，防止一个会话无限续命。
 
 为什么不是纯无状态 cookie：**写评论要用登录者自己的 Gitea access token**，而它只在
 登录那一刻出现过一次。这个 token 能直接操作 Gitea，所以放在服务端、不进 cookie。
-身份每次现查 Gitea，缓存 `OKR_IDENTITY_TTL`（默认 60s）。
+身份每次现查 Gitea，缓存 `IDENTITY_TTL`（默认 60s）。
 
 Gitea 侧要建一个 OAuth2 应用。**公开客户端**（`confidential_client: false`）就行 ——
 chasun 走的是公开客户端 + PKCE，不依赖 secret；建成机密客户端也可以，把 secret 配进
-`OKR_GITEA_OAUTH_CLIENT_SECRET`。用 API 建要带 `write:user` scope 的 token：
+`GITEA_OAUTH_CLIENT_SECRET`。用 API 建要带 `write:user` scope 的 token：
 
 ```bash
-curl -X POST "$OKR_GITEA_SERVER/user/applications/oauth2" \
+curl -X POST "$GITEA_SERVER/user/applications/oauth2" \
   -H "Authorization: token $WRITE_USER_TOKEN" -H 'Content-Type: application/json' \
   -d '{"name":"chasun","confidential_client":false,
        "redirect_uris":["http://gitea.example.com/chasun/api/auth/callback",
                         "http://localhost:5173/api/auth/callback"]}'
 ```
 
-回调地址（`OKR_AUTH_REDIRECT_URI`，或 `OKR_PUBLIC_URL` + `api/auth/callback`）必须和
+回调地址（`AUTH_REDIRECT_URI`，或 `PUBLIC_URL` + `api/auth/callback`）必须和
 Gitea 应用里登记的**逐字一致**。两个都不写就按当前请求的协议 + 主机现拼 —— 本地从
 5173 进来就回 5173，从 3001 进来就回 3001；现拼出来的地址同样得登记在应用里。
 变量说明见 [configuration.md](./configuration.md) 的「常用」一节。
@@ -185,22 +204,22 @@ Gitea 应用里登记的**逐字一致**。两个都不写就按当前请求的�
 登录之外的功能都不依赖它。
 
 > 线上是纯 HTTP：OAuth code 和会话 cookie 都在明文里传。能上 HTTPS 就上，然后开
-> `OKR_COOKIE_SECURE=1`。
+> `COOKIE_SECURE=1`。
 
 ## 挂在子路径下（`/chasun/`）
 
-默认挂在站点根。想挂到子路径，给构建一个 `OKR_BASE`。三选一：
+默认挂在站点根。想挂到子路径，给构建一个 `CHASUN_BASE`。三选一：
 
 **① 每次命令行给**（临时试、CI 里最灵活）
 
 ```bash
-OKR_BASE=/chasun/ npm run build
+CHASUN_BASE=/chasun/ npm run build
 ```
 
 **② 写进 `.env`**（配一次就长期生效，推荐）
 
 ```bash
-OKR_BASE=/chasun/
+CHASUN_BASE=/chasun/
 ```
 
 之后直接 `npm run build`，什么都不用带。
@@ -212,18 +231,18 @@ OKR_BASE=/chasun/
 **③ 直接改 `package.json`**（就想钉死这一个部署）
 
 ```json
-"build": "OKR_BASE=/chasun/ vite build && tsc -p tsconfig.node.json"
+"build": "CHASUN_BASE=/chasun/ vite build && tsc -p tsconfig.node.json"
 ```
 
-三种写法命令行都压过文件：`OKR_BASE=/ npm run build` 就能临时回到站点根。
+三种写法命令行都压过文件：`CHASUN_BASE=/ npm run build` 就能临时回到站点根。
 结尾的斜杠不给也会自动补，但写上 `/chasun/` 更不容易被后来的人看漏。
 
 配完之后 `index.html` 里的引用会变成 `/chasun/assets/…`，**接口也跟着 base 走**
 （`/chasun/api/…` 而不是 `/api/…`）—— 整个应用自包含在一个前缀里，
 跟站上别的 `/api` 打架不了。
 
-后端也认这个前缀：Express 把整个 app 挂在 `OKR_BASE` 下（见 `server/app.ts` 末尾），
-所以**构建和启动都要给同一个 `OKR_BASE`**。不一致时前端要的 `/chasun/api/…`
+后端也认这个前缀：Express 把整个 app 挂在 `CHASUN_BASE` 下（见 `server/app.ts` 末尾），
+所以**构建和启动都要给同一个 `CHASUN_BASE`**。不一致时前端要的 `/chasun/api/…`
 后端不认，页面能打开但一条数据都取不到。
 
 nginx 那边最省事的一种：**整个前缀原样转给 Express**。Express 自己会发 `dist/web`，

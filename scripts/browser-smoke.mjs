@@ -11,17 +11,17 @@
  *   6. 折叠/展开、画布焦点跟随选中。
  *   7. 卡片详情与编辑：单击只选中、双击进只读详情、面板里点「编辑」才进表单、
  *      800ms 自动保存、无损写回。
- *   8. **只读模式**：`OKR_READONLY=1` 的服务器不发任何编辑入口（能看不能改）。
+ *   8. **只读模式**：`READONLY=1` 的服务器不发任何编辑入口（能看不能改）。
  *
  * **在 OKR.md 的沙箱副本上运行**，绝不碰用户的真实文件：
- * 起一个独立端口的 Express（OKR_PATH 指向临时目录），
+ * 起一个独立端口的 Express（MD_PATH 指向临时目录），
  * 测完连同临时目录一起销毁。
  *
  * 跑之前**必须重新 build**：这个脚本开的是 Express，它发的是构建产物，
  * 而 `dist/` 是上一次 `vite build` 留下的产物。不重建就等于拿旧 bundle 做端到端测试 ——
  * 新加的前端代码一行都测不到，而且测试会"全绿"，比没有测试更坏。
  *
- * 编辑入口现在只看服务器（`canEdit` = 没开 `OKR_READONLY`），不再看构建期；
+ * 编辑入口现在只看服务器（`canEdit` = 没开 `READONLY`），不再看构建期；
  * 所以"有没有编辑"由起的那台服务器开不开只读决定，不是产物自己的属性。
  *
  * 用法：npm run smoke
@@ -228,9 +228,9 @@ const server = spawn('npx', ['tsx', 'server/index.ts'], {
   env: {
     ...process.env,
     PORT: String(PORT),
-    OKR_PATH: MD_PATH,
+    MD_PATH: MD_PATH,
     BACKUP_DIR: path.join(SANDBOX, 'backups'),
-    OKR_DIST_WEB: DIST_DIR,
+    DIST_WEB: DIST_DIR,
   },
   stdio: ['ignore', 'pipe', 'pipe'],
   // detached = 自成进程组：`npx` 只是壳，真正的 node 服务是它的子进程。
@@ -2252,7 +2252,7 @@ try {
 
   console.log('\n10. 顶栏只留"看"和"跳"：没有编辑开关，也没有备份还原');
   /**
-   * 这两个按钮是被**刻意删掉**的（编辑能力改由服务器 OKR_READONLY 决定，
+   * 这两个按钮是被**刻意删掉**的（编辑能力改由服务器 READONLY 决定，
    * 备份仍由服务器每次写盘前生成、只是没有界面入口）。所以这里钉一条断言，
    * 免得哪天又被"顺手加回来"——加回来的人不会知道这是个决定。
    */
@@ -2357,7 +2357,7 @@ try {
     tree.ok === true && Object.keys(tree.data.nodes).length === stats.total,
     `${Object.keys(tree.data.nodes).length} / ${stats.total}`);
 
-  /* ---- 只读模式：换一台 OKR_READONLY=1 的服务器，刷新页面 ----
+  /* ---- 只读模式：换一台 READONLY=1 的服务器，刷新页面 ----
      服务端 403 已经在 vitest 里测过，这里只验证**前端把入口全藏了**。 */
   console.log('\n11b. 深色模式：两套主题下全页对比度都够读');
   /**
@@ -2489,7 +2489,7 @@ try {
     features: [{ name: 'prefers-color-scheme', value: 'light' }],
   });
 
-  console.log('\n12. 服务器只读模式（OKR_READONLY=1）下前端不出现任何编辑入口');
+  console.log('\n12. 服务器只读模式（READONLY=1）下前端不出现任何编辑入口');
   killTree(server);
   // 必须等旧服务器**真的把端口让出来**，再拉只读那台。
   // 固定 sleep(700) 是不够的：旧进程还在应答时，新进程会撞 EADDRINUSE 退出，
@@ -2511,10 +2511,10 @@ try {
     env: {
       ...process.env,
       PORT: String(PORT),
-      OKR_PATH: MD_PATH,
+      MD_PATH: MD_PATH,
       BACKUP_DIR: path.join(SANDBOX, 'backups'),
-      OKR_DIST_WEB: DIST_DIR,
-      OKR_READONLY: '1',
+      DIST_WEB: DIST_DIR,
+      READONLY: '1',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,
@@ -2648,13 +2648,13 @@ try {
 
   await shutStatic(staticServer);
 
-  /* ---- 只读模式（OKR_READONLY=1）：界面上必须一条编辑入口都没有 ----
+  /* ---- 只读模式（READONLY=1）：界面上必须一条编辑入口都没有 ----
 
      这一节是"只读模式下没有编辑入口"这条规矩的守门人。
      编辑入口现在只看服务器（`canEdit` = 没开只读），所以这里另起一台
      **开着只读**的服务器，起一份生产产物把它发出去，
      逐条确认编辑入口一个都不在。 */
-  console.log('\n14. 只读模式（OKR_READONLY=1）下没有任何编辑入口');
+  console.log('\n14. 只读模式（READONLY=1）下没有任何编辑入口');
   const PROD_DIR = path.join(ROOT, 'dist', 'prod');
   const prodBuild = spawnSync('npx', ['vite', 'build', '--outDir', 'dist/prod'], {
     cwd: ROOT,
@@ -2671,10 +2671,10 @@ try {
       env: {
         ...process.env,
         PORT: String(PROD_PORT),
-        OKR_PATH: MD_PATH,
+        MD_PATH: MD_PATH,
         BACKUP_DIR: path.join(SANDBOX, 'backups'),
-        OKR_DIST_WEB: PROD_DIR,
-        OKR_READONLY: '1',
+        DIST_WEB: PROD_DIR,
+        READONLY: '1',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,

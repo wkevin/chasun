@@ -27,7 +27,7 @@ export type { Capabilities, SourceInfo };
 /**
  * 接口挂在 base 下面。
  *
- * 部署在根目录时是 `/api/…`，跟以前一模一样；`OKR_BASE=/okr/` 挂到子路径下时
+ * 部署在根目录时是 `/api/…`，跟以前一模一样；`CHASUN_BASE=/okr/` 挂到子路径下时
  * 就变成 `/okr/api/…`，整个应用（含接口）自包含在一个前缀里，nginx 那边
  * 也只需要配一段 location，不用担心跟站上别的 `/api` 打架。
  */
@@ -150,7 +150,7 @@ export const api = {
   /**
    * 服务器能力，以及"这份数据是哪一版"。
    *
-   * `readOnly` 是服务器那一层的闸门（`OKR_READONLY=1`）；
+   * `readOnly` 是服务器那一层的闸门（`READONLY=1`）；
    * `canEdit` 是前端据此决定显不显示编辑入口（运行期下发，见 web/config.ts）。
    */
   getCapabilities: (): Promise<Capabilities> =>

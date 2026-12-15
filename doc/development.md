@@ -14,7 +14,7 @@ npm run dev              # 同时启动 Express (3001) + Vite (5173)
 
 ```bash
 cp template/env.example .env     # 和用户项目里那份是同一个模板
-# 改 OKR_GITEA_SERVER / OKR_GITEA_REPO（要私有仓库再加 OKR_GITEA_TOKEN）
+# 改 GITEA_SERVER / GITEA_REPO（要私有仓库再加 GITEA_TOKEN）
 ```
 
 `.env` 已被 `.gitignore` 挡住。变量的完整清单见 [configuration.md](./configuration.md)。
@@ -38,7 +38,7 @@ npm start                # 单端口 3001，Express 同时托管 dist/web/
   `express.static(config.distWeb)` 把页面发出去，再叠上读写 `OKR.md` 的路由。
   少了后端时页面会直接说清楚该换 `npm start`，不会只剩一句「非 JSON 响应」。
 - 生产构建**不烤掉编辑入口**：独立分发后，别人 `npm run build` 出来的产物也要能编辑
-  `OKR.md`。能不能编辑只看服务器的 `OKR_READONLY`（见 [configuration.md](./configuration.md)）。
+  `OKR.md`。能不能编辑只看服务器的 `READONLY`（见 [configuration.md](./configuration.md)）。
 
 ## 本地试装（包还没发布到 registry 时）
 

@@ -12,7 +12,7 @@ const hasUi = existsSync(path.join(config.distWeb, 'index.html'));
 
 /**
  * HOST 设了就只绑那一段地址（nginx 反代场景用 127.0.0.1），
- * 没设就沿用"所有网卡"（部署在公网前先看 doc/deployment.md 的安全说明（HOST / OKR_READONLY））。
+ * 没设就沿用"所有网卡"（部署在公网前先看 doc/deployment.md 的安全说明（HOST / READONLY））。
  */
 const onListening = () => {
   console.log(
