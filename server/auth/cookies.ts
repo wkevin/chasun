@@ -4,9 +4,9 @@
  * 不引 `cookie-parser`：这里只需要「读一个 cookie、验一个签名、写一个 cookie」，
  * 三样各十几行，够用。
  *
- * 会话是**无状态的签名 cookie**：payload 里只有「是谁 + 何时过期」，签名用的
- * HMAC-SHA256。服务端不存会话表 —— 好处是重启不掉线、不依赖 SQLite；
- * 代价是没法单独踢人（换 `SESSION_SECRET` = 所有人重登）。
+ * 会话 cookie 是**签了名的**（HMAC-SHA256），payload 里只有「会话 id + 何时过期」：
+ * 是谁、Gitea token 是什么都在服务端的会话库里（见 sessions.ts）。签名让浏览器
+ * 改不了 id / exp，但会话本身仍以服务端那条记录为准 —— 退出登录删掉记录就立刻作废。
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Response } from 'express';

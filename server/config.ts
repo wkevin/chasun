@@ -372,8 +372,18 @@ export const config = {
    * 不至于因为漏配就登录不了，只是得重登一次。
    */
   sessionSecret: resolveSessionSecret(),
-  /** 会话有效期（秒），默认 12 小时。 */
-  sessionTtlSeconds: num(process.env.SESSION_TTL, 43200),
+  /**
+   * 会话有效期（秒），默认 7 天。
+   *
+   * 这是**滑动窗口**：活跃用户的会话会在中间件里自动续期（见 auth/index.ts），
+   * 只有持续闲置这么久才会掉线；`SESSION_ABSOLUTE_TTL` 另给一个总寿命上限。
+   */
+  sessionTtlSeconds: num(process.env.SESSION_TTL, 7 * 24 * 3600),
+  /**
+   * 会话的**绝对寿命上限**（秒），默认 30 天：不管中间怎么续，从首次登录起
+   * 超过它就必须重新登录（防止一个会话无限续命）。设成 0 = 不设上限。
+   */
+  sessionAbsoluteTtlSeconds: num(process.env.SESSION_ABSOLUTE_TTL, 30 * 24 * 3600),
   /**
    * 会话库（SQLite）：登录者的 Gitea access token 存在这里，cookie 里只有会话 id。
    *

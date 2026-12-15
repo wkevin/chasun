@@ -51,7 +51,8 @@
 | `GITEA_OAUTH_SCOPES` | `openid profile email groups` | 申请的身份信息范围 |
 | `AUTH_REDIRECT_URI` | `PUBLIC_URL` + `api/auth/callback` | 回调地址。必须跟 Gitea 应用里登记的逐字一致 |
 | `SESSION_SECRET` | 自动生成（落 `data/.session-secret`） | 会话 cookie 的签名密钥。**换掉它 = 所有人重新登录**（也是唯一的「踢所有人」手段） |
-| `SESSION_TTL` | `43200`（12 小时） | 会话有效期（秒） |
+| `SESSION_TTL` | `604800`（7 天） | 会话有效期（秒）。**滑动窗口**：活跃用户剩余不足一半时自动续期，持续闲置这么久才掉线 |
+| `SESSION_ABSOLUTE_TTL` | `2592000`（30 天） | 会话绝对寿命上限（秒）：不管怎么续，从首次登录起超过它必须重新登录。设 `0` = 不设上限 |
 | `OAUTH_STATE_TTL` | `600` | OAuth `state` + PKCE 的一次性 cookie 有效期（秒） |
 | `IDENTITY_TTL` | `60` | 身份缓存多久（秒）：在 Gitea 里改了团队，一分钟内反映到页面上 |
 | `IDENTITY_MAX_STALE` | `600` | 身份查询失败时，最多沿用多久以前的缓存（秒） |

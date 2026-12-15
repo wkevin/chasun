@@ -158,6 +158,12 @@ GET  /api/auth/me        当前登录的人 + 他在 Gitea 里的身份
 cookie 是签了名的（HMAC-SHA256，`SESSION_SECRET`），但里面**只有会话 id** ——
 是谁、token 是什么都在库里。退出登录就删掉那一行，留着旧 cookie 也没用。
 
+**滑动续期**：会话默认 7 天有效（`SESSION_TTL`），但不是从登录那一刻硬倒计时 ——
+已登录的请求在剩余有效期不足一半时会自动顺延一个 TTL（库记录和 cookie 一起更新），
+天天用就不会掉线；只有持续闲置满 TTL 才需要重新登录。另有绝对寿命
+`SESSION_ABSOLUTE_TTL`（默认 30 天，设 `0` 关闭）：不管中间怎么续，从首次登录起
+超过它必须重登，防止一个会话无限续命。
+
 为什么不是纯无状态 cookie：**写评论要用登录者自己的 Gitea access token**，而它只在
 登录那一刻出现过一次。这个 token 能直接操作 Gitea，所以放在服务端、不进 cookie。
 身份每次现查 Gitea，缓存 `IDENTITY_TTL`（默认 60s）。

@@ -40,6 +40,10 @@ process.env.GITEA_TOKEN = 'admin-token';
 process.env.GITEA_OAUTH_CLIENT_ID = 'cid';
 process.env.GITEA_OAUTH_CLIENT_SECRET = 'csecret';
 process.env.PUBLIC_URL = 'http://localhost/';
+// 会话相关默认值钉小一点，滑动续期的用例才不用拨几万秒的时钟：
+// 滑动窗口 1 小时、绝对寿命 2 小时。
+process.env.SESSION_TTL = '3600';
+process.env.SESSION_ABSOLUTE_TTL = '7200';
 
 const { createApp } = await import('../app.ts');
 const { signToken, verifyToken } = await import('../auth/cookies.ts');
@@ -50,6 +54,8 @@ const { createMemorySessionStore } = await import('../auth/sessions.ts');
 afterAll(() => {
   delete process.env.SESSION_SECRET;
   delete process.env.SESSION_DB;
+  delete process.env.SESSION_TTL;
+  delete process.env.SESSION_ABSOLUTE_TTL;
   if (existsSync(tmpRoot)) rmSync(tmpRoot, { recursive: true, force: true });
 });
 
@@ -443,6 +449,88 @@ describe('会话', () => {
 
     // 没登录也能退
     await request(ctx.app).post('/api/auth/logout').expect(200);
+  });
+
+  it('滑动续期：剩余过半不写；不足一半时库记录和 cookie 一起顺延一个 TTL', async () => {
+    const ctx = makeApp();
+    const raw = sessionCookie(ctx, 'dev1'); // TTL 3600，跟 config.sessionTtlSeconds 一致
+    const sid = verifyToken<SessionCookie>(
+      raw.slice('chasun_session='.length),
+      SECRET
+    )!.sid;
+    const initialExpiresAt = ctx.sessions.get(sid, ctx.now())!.expiresAt;
+
+    // 过了 1000s：还剩 2600s（> 一半 1800s），不续 —— 不发 Set-Cookie，库里不动
+    ctx.advance(1000_000);
+    const quiet = await request(ctx.app)
+      .get('/api/capabilities')
+      .set('Cookie', raw)
+      .expect(200);
+    expect(cookieValue(quiet, 'chasun_session')).toBeUndefined();
+    expect(ctx.sessions.get(sid, ctx.now())!.expiresAt).toBe(initialExpiresAt);
+
+    // 再过 1000s（累计 2000s）：只剩 1600s（< 一半），续一个 TTL
+    ctx.advance(1000_000);
+    const renewed = await request(ctx.app)
+      .get('/api/capabilities')
+      .set('Cookie', raw)
+      .expect(200);
+    const nextCookie = verifyToken<SessionCookie>(
+      cookieValue(renewed, 'chasun_session')!,
+      SECRET
+    )!;
+    expect(nextCookie.sid).toBe(sid);
+    expect(nextCookie.exp).toBe(Math.floor(ctx.now() / 1000) + 3600);
+    expect(ctx.sessions.get(sid, ctx.now())!.expiresAt).toBe(ctx.now() + 3600_000);
+  });
+
+  it('/api/auth/* 路由自己不触发续期（cookie 只由登录 / 退出路由写）', async () => {
+    const ctx = makeApp();
+    const raw = sessionCookie(ctx, 'dev1');
+    ctx.advance(2000_000); // 已过一半，普通接口此时会续
+    const me = await request(ctx.app).get('/api/auth/me').set('Cookie', raw).expect(200);
+    expect(me.body.data.user).not.toBeNull();
+    expect(cookieValue(me, 'chasun_session')).toBeUndefined();
+  });
+
+  it('绝对寿命：续期不能超过首次登录 + SESSION_ABSOLUTE_TTL，到点必须重登', async () => {
+    const ctx = makeApp();
+    const raw = sessionCookie(ctx, 'dev1');
+    const sid = verifyToken<SessionCookie>(
+      raw.slice('chasun_session='.length),
+      SECRET
+    )!.sid;
+    const createdAt = ctx.sessions.get(sid, ctx.now())!.createdAt;
+
+    // t=2000s：第一次续期，给到 t=5600（还没碰绝对上限 7200）。
+    // 续期会重写 cookie（cookie 自己也带 exp），后面的请求得拿新的。
+    ctx.advance(2000_000);
+    const first = await request(ctx.app)
+      .get('/api/capabilities')
+      .set('Cookie', raw)
+      .expect(200);
+    let cookie = `chasun_session=${cookieValue(first, 'chasun_session')}`;
+
+    // t=4000s：自然续期会给到 t=7600，但绝对上限是 t=7200 → 被钳到 7200
+    ctx.advance(2000_000);
+    const capped = await request(ctx.app)
+      .get('/api/capabilities')
+      .set('Cookie', cookie)
+      .expect(200);
+    const cappedCookie = verifyToken<SessionCookie>(
+      cookieValue(capped, 'chasun_session')!,
+      SECRET
+    )!;
+    expect(cappedCookie.exp).toBe(Math.floor(ctx.now() / 1000) + 3200);
+    expect(ctx.sessions.get(sid, ctx.now())!.expiresAt).toBe(createdAt + 7200_000);
+
+    // 过了绝对寿命：cookie 自己的 exp 和服务端记录都失效，按没登录处理
+    ctx.advance(3300_000);
+    const dead = await request(ctx.app)
+      .get('/api/capabilities')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(dead.body.data.auth.user).toBeNull();
   });
 });
 
