@@ -1,6 +1,6 @@
 {
   "name": "chasun",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "逐日 (chasun) —— 把 OKR 目标与 Gitea 任务对齐在同一张桌上的画布 + 任务表",
   "license": "MIT",
   "type": "module",
