@@ -340,7 +340,7 @@ export function dimensionField(key: string): DimensionFilterField {
   return `${DIM_FIELD_PREFIX}${key}`;
 }
 
-export function isDimensionField(field: TaskFilterField): field is DimensionFilterField {
+export function isDimensionField(field: string): field is DimensionFilterField {
   return field.startsWith(DIM_FIELD_PREFIX);
 }
 

@@ -7,21 +7,35 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { injectRuntime } from '../../shared/indexHtml.ts';
 
 const BASE = '/chasun/';
 
 let app: Express;
+let distDir: string;
 
 beforeAll(async () => {
+  // 自己造一份构建产物（只放 index.html），别依赖本地 `npm run build`：
+  // CI 里测试跑在构建之前，dist/web 不存在，断言 200 的用例会全红。
+  distDir = mkdtempSync(path.join(tmpdir(), 'chasun-basepath-'));
+  writeFileSync(
+    path.join(distDir, 'index.html'),
+    '<!doctype html><html><head><title>逐日 · OKR / Task</title></head><body><div id="root"></div></body></html>'
+  );
   // config 在模块求值时读 process.env，所以必须先设好再动态 import
   process.env.CHASUN_BASE = BASE;
+  process.env.DIST_WEB = distDir;
   const mod = await import('../app.ts');
   app = mod.createApp();
 });
 
 afterAll(() => {
   delete process.env.CHASUN_BASE;
+  delete process.env.DIST_WEB;
+  rmSync(distDir, { recursive: true, force: true });
 });
 
 describe('CHASUN_BASE=/chasun/', () => {
@@ -33,9 +47,8 @@ describe('CHASUN_BASE=/chasun/', () => {
 
   it('带前缀的 SPA 路由回到 index.html', async () => {
     const res = await request(app).get('/chasun/task');
-    // dist/web 不存在时是 404（交回后面的兜底）；有产物时是 200 的 HTML
-    expect([200, 404]).toContain(res.status);
-    if (res.status === 200) expect(res.headers['content-type']).toMatch(/html/);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/html/);
   });
 
   it('不带前缀的接口一律 404 —— 同一接口不留第二个入口', async () => {
@@ -48,12 +61,11 @@ describe('CHASUN_BASE=/chasun/', () => {
     expect(res.status).toBe(404);
   });
 
-  it('缺结尾斜杠的 /chasun 跳到 /chasun/，或者直接回页面（都是对的）', async () => {
+  it('缺结尾斜杠的 /chasun 也回页面，注入不丢', async () => {
     const res = await request(app).get('/chasun');
-    // 有产物时 static 发现这是个目录，补上斜杠再跳；直接回 SPA 兜底（200）也可以；没产物时是 404
-    expect([200, 301, 404]).toContain(res.status);
-    if (res.status === 301) expect(res.headers.location).toBe('/chasun/');
-    if (res.status === 200) expect(res.text).toContain('<base href="/chasun/">');
+    // Express 挂载点会自己削掉结尾斜杠，落进 app.get('/') → sendIndex
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<base href="/chasun/">');
   });
 
   it('index.html 注入了运行时前缀（产物是相对 base，换路径不用重新构建）', async () => {

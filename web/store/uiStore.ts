@@ -8,8 +8,8 @@
 
 import { create, type StateCreator } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
-import type { TaskFilterField, TaskFilters } from '../utils/tasks.ts';
-import { defaultTaskFilters } from '../utils/tasks.ts';
+import type { TaskFilterField, TaskFilters, TaskSortKey } from '../utils/tasks.ts';
+import { FILTER_FIELDS, defaultTaskFilters, isDimensionField } from '../utils/tasks.ts';
 import { currentBase, readViewFromUrl } from '../utils/viewUrl.ts';
 
 /**
@@ -19,6 +19,15 @@ import { currentBase, readViewFromUrl } from '../utils/viewUrl.ts';
  * 而是和画布**二选一** —— 顶栏左侧那个分段开关就是干这个的。
  */
 export type AppView = 'canvas' | 'tasks';
+
+/** 任务表按哪一列、哪个方向排（刷新后保持，见下面的 `taskSort`） */
+export interface TaskSort {
+  key: TaskSortKey;
+  dir: 'asc' | 'desc';
+}
+
+/** 默认按「更新」倒序：最近动过的活儿先看 */
+export const TASK_SORT_DEFAULT: TaskSort = { key: 'updatedAt', dir: 'desc' };
 
 export interface UiState {
   /** 当前看的是画布还是任务表 */
@@ -44,6 +53,13 @@ export interface UiState {
    */
   taskQuery: string;
   taskFilters: TaskFilters;
+  /**
+   * 任务表的排序列 + 方向。
+   *
+   * 和搜索 / 筛选一样存在本浏览器（`localStorage`）：刷新一次表格不该
+   * 把「我正按这个顺序看」也一起丢掉。
+   */
+  taskSort: TaskSort;
   /**
    * 任务表：**键盘停着的那一行**（j/k 移动的那条）。
    *
@@ -75,6 +91,7 @@ export interface UiState {
   setTaskQuery: (q: string) => void;
   /** 整列替换这一列的选择（`null` = 不筛，`[]` = 一个都不显示） */
   setTaskFilter: (field: TaskFilterField, values: string[] | null) => void;
+  setTaskSort: (sort: TaskSort) => void;
   setTaskSelected: (n: number | null) => void;
   setTaskExpanded: (n: number | null) => void;
   setTaskCommentFocus: (f: { task: number; token: number } | null) => void;
@@ -204,6 +221,91 @@ function loadPinned(): number[] {
   }
 }
 
+/* --------------------- 任务表的搜索 / 筛选 / 排序（刷新后保持） --------------------- */
+
+const TASK_QUERY_KEY = 'taskQuery';
+const TASK_FILTERS_KEY = 'taskFilters';
+const TASK_SORT_KEY = 'taskSort';
+
+/** 固定列的白名单：存下来的筛选里，不认识的列（老版本 / 手改）一律丢掉 */
+const STATIC_FILTER_FIELDS = new Set<string>(FILTER_FIELDS);
+
+/**
+ * 上次的搜索词。
+ *
+ * 搜索词只是个字符串，原样读回来；读不到就是空（不筛）。
+ */
+function loadTaskQuery(): string {
+  return readSetting(TASK_QUERY_KEY) ?? '';
+}
+
+/**
+ * 上次的列筛选。
+ *
+ * 只认当前存在的列（固定列 + `dim:` 维度列）：**读不懂的列直接丢掉**，
+ * 不能让它留在状态里 —— 一条看不见的筛选条件会把整张表筛空，
+ * 人只会以为「数据没了」。坏值 / 旧格式退回默认（状态只看开放三档）。
+ *
+ * 维度列这里没法校验（树还没加载，不知道现在有哪些维度），
+ * 由任务表在树到了之后清掉已经不存在的那几列（见 TaskListView 的 prune）。
+ */
+function loadTaskFilters(): TaskFilters {
+  const raw = readSetting(TASK_FILTERS_KEY);
+  if (raw === null) return defaultTaskFilters();
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return defaultTaskFilters();
+    }
+    const out: TaskFilters = {};
+    for (const [field, values] of Object.entries(parsed)) {
+      if (!STATIC_FILTER_FIELDS.has(field) && !isDimensionField(field)) continue;
+      if (values === null) out[field as TaskFilterField] = null;
+      else if (Array.isArray(values) && values.every((v) => typeof v === 'string')) {
+        out[field as TaskFilterField] = values;
+      }
+    }
+    return out;
+  } catch {
+    return defaultTaskFilters();
+  }
+}
+
+/**
+ * 上次的排序。
+ *
+ * 除了筛选列，`title` / `okr` / `updatedAt` 这几个「能排但没有筛选器」的列
+ * 也要认 —— 直接按 TaskSortKey 的完整清单判断，再加维度列（`dim:`）。
+ */
+const SORT_KEYS = new Set<string>([
+  'number',
+  'title',
+  'okr',
+  'labels',
+  'status',
+  'author',
+  'assignee',
+  'priority',
+  'difficulty',
+  'updatedAt',
+]);
+
+function loadTaskSort(): TaskSort {
+  const raw = readSetting(TASK_SORT_KEY);
+  if (raw === null) return { ...TASK_SORT_DEFAULT };
+  try {
+    const parsed = JSON.parse(raw) as { key?: unknown; dir?: unknown };
+    if (!parsed || typeof parsed !== 'object') return { ...TASK_SORT_DEFAULT };
+    const { key, dir } = parsed;
+    const validKey =
+      typeof key === 'string' && (SORT_KEYS.has(key) || key.startsWith('dim:'));
+    if (!validKey || (dir !== 'asc' && dir !== 'desc')) return { ...TASK_SORT_DEFAULT };
+    return { key: key as TaskSortKey, dir };
+  } catch {
+    return { ...TASK_SORT_DEFAULT };
+  }
+}
+
 /**
  * `subscribeWithSelector`：让订阅者能「只听自己关心的那一部分」。
  *
@@ -221,8 +323,9 @@ const uiCreator: StateCreator<UiState> = (set) => ({
   aboutOpen: false,
   panelWidth: loadPanelWidth(),
   sidebarWidth: loadSidebarWidth(),
-  taskQuery: '',
-  taskFilters: defaultTaskFilters(),
+  taskQuery: loadTaskQuery(),
+  taskFilters: loadTaskFilters(),
+  taskSort: loadTaskSort(),
   taskSelected: null,
   taskExpanded: null,
   taskCommentFocus: null,
@@ -232,9 +335,20 @@ const uiCreator: StateCreator<UiState> = (set) => ({
     set({ view });
     writeSetting(VIEW_KEY, view);
   },
-  setTaskQuery: (taskQuery) => set({ taskQuery }),
+  setTaskQuery: (taskQuery) => {
+    set({ taskQuery });
+    writeSetting(TASK_QUERY_KEY, taskQuery);
+  },
   setTaskFilter: (field, values) =>
-    set((s) => ({ taskFilters: { ...s.taskFilters, [field]: values } })),
+    set((s) => {
+      const taskFilters = { ...s.taskFilters, [field]: values };
+      writeSetting(TASK_FILTERS_KEY, JSON.stringify(taskFilters));
+      return { taskFilters };
+    }),
+  setTaskSort: (taskSort) => {
+    set({ taskSort });
+    writeSetting(TASK_SORT_KEY, JSON.stringify(taskSort));
+  },
   setTaskSelected: (taskSelected) => set({ taskSelected }),
   setTaskExpanded: (taskExpanded) => set({ taskExpanded }),
   setTaskCommentFocus: (taskCommentFocus) => set({ taskCommentFocus }),

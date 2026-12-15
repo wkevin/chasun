@@ -67,6 +67,16 @@ function FilterChips({
   // 状态也放开多选：默认选中开放三档，想连「关闭」一起看就再点一下。
   const multi = isDimensionField(field) || field === 'status';
 
+  // 已选值在当前选项里找不到时（标签被删、人员没有任务了），补成一枚 chip：
+  // 刷新后筛选是从 localStorage 恢复的，看不见的筛选条件会把表悄悄筛空。
+  const known = new Set(options.map((o) => o.value));
+  const shownOptions: TaskFilterOption[] = [
+    ...options,
+    ...selectedValues
+      .filter((v) => !known.has(v))
+      .map((v) => ({ value: v, label: v })),
+  ];
+
   const toggle = (value: string) => {
     const active = selectedValues.includes(value);
     if (!multi) {
@@ -94,7 +104,7 @@ function FilterChips({
       >
         {label}
       </button>
-      {options.map((o) => {
+      {shownOptions.map((o) => {
         const active = selectedValues.includes(o.value);
         // 类型 chips 跟表格里的标签同一套色相（未登记的返回空串，保持中性）
         const tone = field === 'labels' ? labelTone(o.value) : '';

@@ -7,6 +7,8 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { TASK_WORKFLOW_STATUSES } from '../../shared/tasks.ts';
+import { TASK_SORT_DEFAULT } from './uiStore.ts';
 
 /** 内存里的 localStorage：测试环境没有 window，这里给一个最小的替身 */
 class MemoryStorage {
@@ -72,5 +74,86 @@ describe('置顶偏好', () => {
     store = await freshStore();
     // 只留正整数，并去重
     expect(store.getState().taskPinned).toEqual([8]);
+  });
+});
+
+describe('搜索词 / 筛选 / 排序的持久化', () => {
+  it('没有存过：搜索词为空，筛选是默认的开放三档，排序按更新倒序', async () => {
+    const store = await freshStore();
+    const s = store.getState();
+    expect(s.taskQuery).toBe('');
+    expect(s.taskFilters).toEqual({ status: [...TASK_WORKFLOW_STATUSES] });
+    expect(s.taskSort).toEqual(TASK_SORT_DEFAULT);
+  });
+
+  it('改了就落进 localStorage；重新打开页面还在', async () => {
+    const store = await freshStore();
+    store.getState().setTaskQuery('灵巧手');
+    store.getState().setTaskFilter('priority', ['P1']);
+    store.getState().setTaskFilter('dim:productions', ['P1.1']);
+    store.getState().setTaskSort({ key: 'number', dir: 'asc' });
+
+    vi.resetModules();
+    const reopened = await freshStore();
+    const s = reopened.getState();
+    expect(s.taskQuery).toBe('灵巧手');
+    expect(s.taskFilters.priority).toEqual(['P1']);
+    expect(s.taskFilters['dim:productions']).toEqual(['P1.1']);
+    expect(s.taskSort).toEqual({ key: 'number', dir: 'asc' });
+  });
+
+  it('清空筛选（每列置 null）之后重开，就是「全不筛」，不会退回默认三档', async () => {
+    const store = await freshStore();
+    store.getState().setTaskFilter('status', null);
+    vi.resetModules();
+    const reopened = await freshStore();
+    expect(reopened.getState().taskFilters).toEqual({ status: null });
+  });
+
+  it('筛选坏值兜底：坏 JSON / 不是对象 → 默认三档；不认识的列直接丢掉，维度列保留', async () => {
+    localStorage.setItem('chasun.taskFilters', '{not json');
+    let store = await freshStore();
+    expect(store.getState().taskFilters).toEqual({ status: [...TASK_WORKFLOW_STATUSES] });
+
+    localStorage.setItem(
+      'chasun.taskFilters',
+      JSON.stringify({
+        status: ['running'],
+        bogus: ['x'],
+        'dim:productions': ['P1.1'],
+        priority: 'P1', // 必须是数组或 null，字符串丢掉
+      })
+    );
+    vi.resetModules();
+    store = await freshStore();
+    expect(store.getState().taskFilters).toEqual({
+      status: ['running'],
+      'dim:productions': ['P1.1'],
+    });
+  });
+
+  it('排序坏值兜底：读不懂 / 不认识的列 / 方向错 → 默认排序', async () => {
+    localStorage.setItem('chasun.taskSort', '{not json');
+    let store = await freshStore();
+    expect(store.getState().taskSort).toEqual(TASK_SORT_DEFAULT);
+
+    localStorage.setItem('chasun.taskSort', JSON.stringify({ key: 'bogus', dir: 'asc' }));
+    vi.resetModules();
+    store = await freshStore();
+    expect(store.getState().taskSort).toEqual(TASK_SORT_DEFAULT);
+
+    localStorage.setItem('chasun.taskSort', JSON.stringify({ key: 'priority', dir: 'sideways' }));
+    vi.resetModules();
+    store = await freshStore();
+    expect(store.getState().taskSort).toEqual(TASK_SORT_DEFAULT);
+
+    // 维度列排序是合法的
+    localStorage.setItem(
+      'chasun.taskSort',
+      JSON.stringify({ key: 'dim:productions', dir: 'asc' })
+    );
+    vi.resetModules();
+    store = await freshStore();
+    expect(store.getState().taskSort).toEqual({ key: 'dim:productions', dir: 'asc' });
   });
 });
