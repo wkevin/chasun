@@ -49,11 +49,13 @@ import {
 } from '../../shared/tasks.ts';
 import { useTaskStore } from '../store/taskStore.ts';
 import { useTreeStore } from '../store/treeStore.ts';
-import { useUiStore } from '../store/uiStore.ts';
+import { TASK_SORT_DEFAULT, useUiStore } from '../store/uiStore.ts';
 import {
   PRIORITY_LABEL,
   STATUS_LABEL,
+  dimensionKeyOf,
   filterTasks,
+  isDimensionField,
   relTime,
   sortTasks,
   type TaskFilterField,
@@ -153,11 +155,9 @@ export function TaskListView() {
    * 词渲染，等这一轮输完再跟上。任务上千条时，全量过滤 + 排序 + 重画是能感觉到的。
    */
   const deferredQuery = useDeferredValue(query);
-  // 默认按「更新」倒序：最近动过的活儿先看
-  const [sort, setSort] = useState<{ key: TaskSortKey; dir: 'asc' | 'desc' }>({
-    key: 'updatedAt',
-    dir: 'desc',
-  });
+  // 排序收在 uiStore：跟搜索 / 筛选一样刷新后保持（默认「更新」倒序）
+  const sort = useUiStore((s) => s.taskSort);
+  const setSort = useUiStore((s) => s.setTaskSort);
   /**
    * 「选中哪一行」「详情开着哪一行」在 **uiStore** 里，不在这里 ——
    * 它们每一变都要重画行，放在这里就是重画整张表（上千行）。
@@ -208,7 +208,29 @@ export function TaskListView() {
   }, [tasks, filters, deferredQuery, sort, pinnedSet]);
 
   const toggleSort = (key: TaskSortKey) =>
-    setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+    setSort(
+      sort.key === key ? { key, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }
+    );
+
+  /**
+   * 树到了之后，把**已经不存在的维度**从筛选 / 排序里清掉。
+   *
+   * 读存储的时候不知道现在有哪些维度（树还没加载），所以维度列只能到这里再校验：
+   * 维度在 OKR.md 里改名 / 删掉之后，旧筛选会一条都不匹配 —— 表莫名其妙空了，
+   * 人只会以为「数据没了」。清掉时顺手写回存储，下次打开就是干净的。
+   */
+  useEffect(() => {
+    if (!tree) return;
+    const keys = new Set(dimensions.map((d) => d.key));
+    const ui = useUiStore.getState();
+    const gone = (Object.keys(ui.taskFilters) as TaskFilterField[]).filter(
+      (field) => isDimensionField(field) && !keys.has(dimensionKeyOf(field))
+    );
+    for (const field of gone) ui.setTaskFilter(field, null);
+    if (isDimensionField(ui.taskSort.key) && !keys.has(dimensionKeyOf(ui.taskSort.key))) {
+      ui.setTaskSort(TASK_SORT_DEFAULT);
+    }
+  }, [tree, dimensions]);
 
   // 选中的那条被筛掉 / 换排序之后不在了：清掉选中，别让 j/k 从一个看不见的
   // 位置开始数（下一次按键会落到第一条 / 最后一条）。
