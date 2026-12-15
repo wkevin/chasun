@@ -397,6 +397,30 @@ function DimensionCell({
 }
 
 /**
+ * 置顶开关：详情顶上的一个小按钮（在详情里，不占表格列）。
+ *
+ * 置顶是**本浏览器的个人偏好**（`localStorage`），不是任务数据：
+ * 不写服务器，所以别人看不到、也不受影响；服务器只读时照样能切。
+ * 排序列怎么换，置顶的任务都留在最前（见 utils/tasks.ts 的 sortTasks）。
+ */
+function PinToggle({ pinned, onToggle }: { pinned: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`btn-ghost task-pin-toggle${pinned ? ' is-pinned' : ''}`}
+      onClick={onToggle}
+      aria-pressed={pinned}
+      title={pinned ? '取消置顶' : '置顶：不管怎么排序都排在最前（只影响你自己）'}
+    >
+      <span className="task-pin-icon" aria-hidden="true">
+        📌
+      </span>
+      {pinned ? '取消置顶' : '置顶'}
+    </button>
+  );
+}
+
+/**
  * 展开的一行：左「评论」（登录后可写）、右「正文」（只读），宽屏并排、窄屏上下。
  *
  * 评论（`TaskComments`）：**只写不读** —— 登录后能往对应的 issue 上写，评论列表
@@ -413,7 +437,19 @@ function DimensionCell({
  * 先整个隐藏，免得谁写了一段又发现没有归属/审计。等权限管理做完再接回来
  * （数据还在 `task.note` 里，没删）。
  */
-function TaskDetail({ task, focusToken }: { task: TaskSummary; focusToken?: number }) {
+function TaskDetail({
+  task,
+  focusToken,
+  pinned,
+  onTogglePin,
+}: {
+  task: TaskSummary;
+  focusToken?: number;
+  /** 这条任务在本浏览器里被置顶了吗 */
+  pinned: boolean;
+  /** 置顶 / 取消置顶（只改本地偏好，不碰服务器） */
+  onTogglePin: () => void;
+}) {
   const body = useTaskStore((s) => s.bodies[task.number]);
   const loading = useTaskStore((s) => s.bodyLoading[task.number]);
   const error = useTaskStore((s) => s.bodyErrors[task.number]);
@@ -431,6 +467,11 @@ function TaskDetail({ task, focusToken }: { task: TaskSummary; focusToken?: numb
 
   return (
     <div className="task-detail">
+      {/* 详情里的操作条：置顶开关不占表格列，摆在两张卡片上面（跨满两栏） */}
+      <div className="task-detail-bar">
+        <PinToggle pinned={pinned} onToggle={onTogglePin} />
+      </div>
+
       <TaskComments task={task} focusToken={focusToken} />
 
       <section className="task-card task-detail-main">
@@ -529,6 +570,8 @@ export interface TaskRowProps {
   task: TaskSummary;
   /** 服务器只读吗（只读时这一行没有编辑入口） */
   editable: boolean;
+  /** 这条任务在本浏览器里被置顶了吗（个人偏好，存在 localStorage） */
+  pinned: boolean;
   /** OKR.md `# dimensions` 段里登记的维度（引用稳定） */
   dimensions: readonly Dimension[];
   /** 改字段（编号 + 改什么） */
@@ -539,6 +582,8 @@ export interface TaskRowProps {
   onSelect: (number: number) => void;
   /** 开 / 收详情 */
   onToggleDetail: (number: number) => void;
+  /** 置顶 / 取消置顶（只改本浏览器偏好） */
+  onTogglePin: (number: number) => void;
   /** 登记行的 DOM（键盘滚动要拿它定位） */
   registerRow: (number: number, el: HTMLTableRowElement | null) => void;
 }
@@ -619,11 +664,13 @@ export function releaseRowObserver(): void {
 export const TaskRow = memo(function TaskRow({
   task,
   editable,
+  pinned,
   dimensions,
   onPatch,
   onJump,
   onSelect,
   onToggleDetail,
+  onTogglePin,
   registerRow,
 }: TaskRowProps) {
   /**
@@ -751,8 +798,20 @@ export const TaskRow = memo(function TaskRow({
         </td>
         <td className="col-title">
           {/* 标题就是普通文字：点整行（含这里）都能开 / 收详情，
-              不再单独做一个按钮。要去 Gitea 看工单点左边的编号 #N。 */}
-          <span className="task-title">{task.title}</span>
+              不再单独做一个按钮。要去 Gitea 看工单点左边的编号 #N。
+
+              图钉和标题放在一个 flex 行里：`.task-title` 是 `-webkit-box`
+              （两行截断），它的**元素子节点会各自成为一个 box item** ——
+              图钉塞进去就会被顶成单独一行。所以图钉得做它的兄弟，
+              由外面这层 flex 保证同排。 */}
+          <div className="task-title-cell">
+            {pinned && (
+              <span className="task-pin-marker" title="已置顶" aria-label="已置顶">
+                📌
+              </span>
+            )}
+            <span className="task-title">{task.title}</span>
+          </div>
         </td>
         <td className="col-okr">
           {task.okrRefs.length > 0 && (
@@ -812,7 +871,12 @@ export const TaskRow = memo(function TaskRow({
               写死一个 padding 的话，# 列一宽（三位数）就又错开了 */}
           <td className="task-detail-gutter" />
           <td colSpan={BASE_COLUMNS + dimensions.length - 2}>
-            <TaskDetail task={task} focusToken={focusToken} />
+            <TaskDetail
+              task={task}
+              focusToken={focusToken}
+              pinned={pinned}
+              onTogglePin={() => onTogglePin(task.number)}
+            />
           </td>
         </tr>
       )}

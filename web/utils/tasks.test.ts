@@ -17,6 +17,7 @@ import {
   matchesTaskFilters,
   dimensionMatches,
   relTime,
+  sortTasks,
   taskFilterOptions,
   taskMatches,
   updatedTip,
@@ -145,6 +146,26 @@ describe('排序', () => {
       'updatedAt'
     );
     expect(sorted.map((t) => t.number)).toEqual([3, 2, 1]);
+  });
+});
+
+describe('置顶排序', () => {
+  it('置顶的永远在最前，组内按当前列排', () => {
+    const list = [task(2), task(1), task(3)];
+    const pinned = new Set([1, 3]);
+    expect(sortTasks(list, 'number', 'asc', pinned).map((t) => t.number)).toEqual([1, 3, 2]);
+  });
+
+  it('降序也不把置顶翻到末尾：置顶组内部倒序，未置顶仍在后面', () => {
+    const list = [task(2), task(1), task(3)];
+    const pinned = new Set([1, 3]);
+    expect(sortTasks(list, 'number', 'desc', pinned).map((t) => t.number)).toEqual([3, 1, 2]);
+  });
+
+  it('没置顶时跟普通排序完全一样', () => {
+    const list = [task(2), task(1), task(3)];
+    expect(sortTasks(list, 'number', 'asc').map((t) => t.number)).toEqual([1, 2, 3]);
+    expect(sortTasks(list, 'number', 'desc').map((t) => t.number)).toEqual([3, 2, 1]);
   });
 });
 

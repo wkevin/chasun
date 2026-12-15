@@ -11,10 +11,12 @@
  *
  * **Gitea 同步来的不改**（标题、开/关、标签、指派人…）—— 那是别人的服务器上的
  * 事实，改了也会被下一次同步盖掉。能改的是本地补的那几个：
- * 维度 / 优先级 / 难度 / 状态 / 备注。
+ * 维度 / 优先级 / 难度 / 状态 / 置顶 / 备注。
  *   - 优先级 / 难度 / 状态：可以「回到自动」，按 Gitea 标签重新推；
  *   - 维度：**只能手工勾选**（选项来自 OKR.md 的 `# dimensions` 段，**每个维度单独一列**），
  *     不做自动推导 —— 一条 issue 挂在哪个条目上是人的判断。
+ *   - 置顶：详情顶上的开关，切了就永远排最前。**只存本浏览器**
+ *     （localStorage，`uiStore.taskPinned`），不写服务器 —— 各人的置顶互不影响。
  *
  * `closed` 不给手工设：关闭以 Gitea 为准（见 shared/tasks.ts）。
  *
@@ -51,9 +53,9 @@ import { useUiStore } from '../store/uiStore.ts';
 import {
   PRIORITY_LABEL,
   STATUS_LABEL,
-  compareTasks,
   filterTasks,
   relTime,
+  sortTasks,
   type TaskFilterField,
   type TaskSortKey,
 } from '../utils/tasks.ts';
@@ -166,6 +168,13 @@ export function TaskListView() {
   const setExpanded = useUiStore((s) => s.setTaskExpanded);
   const setCommentFocus = useUiStore((s) => s.setTaskCommentFocus);
   /**
+   * 置顶是**本浏览器的个人偏好**（存 localStorage，不写服务器）——
+   * 订阅在这里是为了排序：置顶一变，列表顺序跟着变。
+   */
+  const taskPinned = useUiStore((s) => s.taskPinned);
+  const toggleTaskPinned = useUiStore((s) => s.toggleTaskPinned);
+  const pinnedSet = useMemo(() => new Set(taskPinned), [taskPinned]);
+  /**
    * 键盘打开的下拉菜单（`s` / `p`）。
    *
    * 位置存的是**开的那一刻**的坐标：菜单是 fixed 定位的，表格一滚它就跟不上了
@@ -195,11 +204,8 @@ export function TaskListView() {
 
   const visible = useMemo(() => {
     const filtered = filterTasks(tasks, deferredQuery, filters);
-    return [...filtered].sort((a, b) => {
-      const r = compareTasks(a, b, sort.key);
-      return sort.dir === 'asc' ? r : -r;
-    });
-  }, [tasks, filters, deferredQuery, sort]);
+    return sortTasks(filtered, sort.key, sort.dir, pinnedSet);
+  }, [tasks, filters, deferredQuery, sort, pinnedSet]);
 
   const toggleSort = (key: TaskSortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
@@ -700,11 +706,13 @@ export function TaskListView() {
                   key={task.number}
                   task={task}
                   editable={canEdit}
+                  pinned={pinnedSet.has(task.number)}
                   dimensions={dimensions}
                   onPatch={patchTask}
                   onJump={jumpToCard}
                   onSelect={onSelect}
                   onToggleDetail={onToggleDetail}
+                  onTogglePin={toggleTaskPinned}
                   registerRow={registerRow}
                 />
               ))}

@@ -436,6 +436,15 @@
 }
 .col-num a:hover { text-decoration: underline; }
 
+/* 标题格的一行：图钉 + 标题。图钉必须做 `.task-title` 的**兄弟**而不是子节点 ——
+   `.task-title` 是 -webkit-box，它的元素子节点会各自成为 box item，
+   图钉塞进去就会被顶成单独一行。 */
+.task-title-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
 /* 标题就是普通文字：点整行（含这里）都能开 / 收详情，这里只负责
    最多两行、放不下就裁掉。悬停反馈由整行给（见上面的强调条）。 */
 .task-title {
@@ -443,6 +452,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  flex: 1;
+  min-width: 0;
   line-height: 1.45;
 }
 
@@ -738,6 +749,33 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
   padding: 14px 16px 16px 10px;
+}
+
+/* 详情顶上的操作条：跨满两栏，开关靠右。
+   置顶开关不占表格列，只在详情里出现。 */
+.task-detail-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 已置顶：按钮染强调色，一眼跟没置顶的区分开（颜色仍走 token）。 */
+.task-pin-toggle.is-pinned {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.task-pin-icon {
+  margin-right: 4px;
+}
+
+/* 标题格标题前的小图钉：行折叠着也能看见这条被置顶了。
+   跟标题同排靠 flex（见 .task-title-cell）；行高对齐标题第一行，不被两行截断影响。 */
+.task-pin-marker {
+  flex: none;
+  line-height: 1.45;
+  white-space: nowrap;
 }
 
 /* 卡片：标题栏 + 内容区。固定高度，两张卡一眼齐平；内容长了在卡里滚。 */
