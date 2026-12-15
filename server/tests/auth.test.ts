@@ -25,21 +25,21 @@ const GITEA_API = `${GITEA_WEB}/api/v1`;
 const REDIRECT_URI = 'http://localhost/api/auth/callback';
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'okr-auth-test-'));
-process.env.OKR_PATH = join(tmpRoot, 'OKR.md');
+process.env.MD_PATH = join(tmpRoot, 'OKR.md');
 process.env.BACKUP_DIR = join(tmpRoot, 'backups');
-process.env.OKR_US_CSV = join(tmpRoot, 'UserStory.csv'); // 不存在：测「没被登录拦」时拿它当替身
-process.env.OKR_SESSION_DB = join(tmpRoot, 'sessions.db'); // 不该真开；真开也只开在临时目录
-writeFileSync(process.env.OKR_PATH, '# O1 目标\n\n1. 一条 KR —— @某人 #1\n');
+process.env.US_CSV = join(tmpRoot, 'UserStory.csv'); // 不存在：测「没被登录拦」时拿它当替身
+process.env.SESSION_DB = join(tmpRoot, 'sessions.db'); // 不该真开；真开也只开在临时目录
+writeFileSync(process.env.MD_PATH, '# O1 目标\n\n1. 一条 KR —— @某人 #1\n');
 
 // config 在模块求值时就固化了 —— 必须在 import 之前设好
-process.env.OKR_SESSION_SECRET = SECRET;
-process.env.OKR_GITEA_WEB = GITEA_WEB;
-process.env.OKR_GITEA_SERVER = GITEA_API;
-process.env.OKR_GITEA_REPO = 'acme/okr';
-process.env.OKR_GITEA_TOKEN = 'admin-token';
-process.env.OKR_GITEA_OAUTH_CLIENT_ID = 'cid';
-process.env.OKR_GITEA_OAUTH_CLIENT_SECRET = 'csecret';
-process.env.OKR_PUBLIC_URL = 'http://localhost/';
+process.env.SESSION_SECRET = SECRET;
+process.env.GITEA_WEB = GITEA_WEB;
+process.env.GITEA_SERVER = GITEA_API;
+process.env.GITEA_REPO = 'acme/okr';
+process.env.GITEA_TOKEN = 'admin-token';
+process.env.GITEA_OAUTH_CLIENT_ID = 'cid';
+process.env.GITEA_OAUTH_CLIENT_SECRET = 'csecret';
+process.env.PUBLIC_URL = 'http://localhost/';
 
 const { createApp } = await import('../app.ts');
 const { signToken, verifyToken } = await import('../auth/cookies.ts');
@@ -48,8 +48,8 @@ const { safeReturnTo } = await import('../auth/routes.ts');
 const { createMemorySessionStore } = await import('../auth/sessions.ts');
 
 afterAll(() => {
-  delete process.env.OKR_SESSION_SECRET;
-  delete process.env.OKR_SESSION_DB;
+  delete process.env.SESSION_SECRET;
+  delete process.env.SESSION_DB;
   if (existsSync(tmpRoot)) rmSync(tmpRoot, { recursive: true, force: true });
 });
 
@@ -541,13 +541,13 @@ describe('kindOf', () => {
 });
 
 describe('回调地址', () => {
-  it('没配 OKR_PUBLIC_URL / OKR_AUTH_REDIRECT_URI：按请求的协议 + 主机现拼', async () => {
-    process.env.OKR_PUBLIC_URL = '';
-    process.env.OKR_AUTH_REDIRECT_URI = '';
+  it('没配 PUBLIC_URL / AUTH_REDIRECT_URI：按请求的协议 + 主机现拼', async () => {
+    process.env.PUBLIC_URL = '';
+    process.env.AUTH_REDIRECT_URI = '';
     vi.resetModules();
     const { createApp: createDerived } = await import('../app.ts');
     const app = createDerived();
-    process.env.OKR_PUBLIC_URL = 'http://localhost/';
+    process.env.PUBLIC_URL = 'http://localhost/';
 
     const uriOf = async (headers: Record<string, string>) => {
       const res = await request(app).get('/api/auth/login').set(headers).expect(302);
@@ -568,7 +568,7 @@ describe('回调地址', () => {
     ).toBe('http://localhost:5173/api/auth/callback');
   });
 
-  it('配了 OKR_PUBLIC_URL 就用它，不管请求头是什么', async () => {
+  it('配了 PUBLIC_URL 就用它，不管请求头是什么', async () => {
     const { app } = makeApp();
     const res = await request(app).get('/api/auth/login').set('Host', 'evil.test').expect(302);
     expect(new URL(res.headers.location).searchParams.get('redirect_uri')).toBe(REDIRECT_URI);
@@ -577,11 +577,11 @@ describe('回调地址', () => {
 
 describe('凭据没配好', () => {
   it('点登录跳回来提示 auth_misconfigured，其余功能照常', async () => {
-    process.env.OKR_GITEA_OAUTH_CLIENT_ID = '';
+    process.env.GITEA_OAUTH_CLIENT_ID = '';
     vi.resetModules();
     const { createApp: createBareApp } = await import('../app.ts');
     const bare = createBareApp();
-    process.env.OKR_GITEA_OAUTH_CLIENT_ID = 'cid';
+    process.env.GITEA_OAUTH_CLIENT_ID = 'cid';
 
     const login = await request(bare).get('/api/auth/login').expect(302);
     expect(login.headers.location).toBe('/?auth_error=auth_misconfigured');

@@ -6,7 +6,7 @@
  *
  * 会话是**无状态的签名 cookie**：payload 里只有「是谁 + 何时过期」，签名用的
  * HMAC-SHA256。服务端不存会话表 —— 好处是重启不掉线、不依赖 SQLite；
- * 代价是没法单独踢人（换 `OKR_SESSION_SECRET` = 所有人重登）。
+ * 代价是没法单独踢人（换 `SESSION_SECRET` = 所有人重登）。
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Response } from 'express';

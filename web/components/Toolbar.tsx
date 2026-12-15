@@ -2,7 +2,7 @@
  * 顶栏：数据出处、保存状态、快捷键入口。
  *
  * 这里刻意只有"看"和"跳"的东西。**没有编辑开关**：能不能编辑由服务器决定
- * （`OKR_READONLY`，运行时，经 `/api/capabilities` 的 `canEdit` 下发）。
+ * （`READONLY`，运行时，经 `/api/capabilities` 的 `canEdit` 下发）。
  * 不能编辑时界面上一条编辑入口都不出现。
  * **没有备份还原**：每次写盘前的备份照旧由服务器留着（`GET /api/backups` +
  * `POST /api/restore` 还在），只是没有界面入口 —— 需要时走接口，不必在顶栏

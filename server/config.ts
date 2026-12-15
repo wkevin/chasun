@@ -26,7 +26,7 @@ export const APP_ROOT = path.resolve(__dirname, '..');
  * 加载 `.env` 里的配置进 `process.env`。
  *
  * 为什么要有这一层：`.env` 默认只有 Vite（构建期）会读，后端（`tsx server/…`）
- * 直接看 `process.env`，不会自己去读 `.env` —— 于是 `OKR_GITEA_TOKEN` 这类**运行时**
+ * 直接看 `process.env`，不会自己去读 `.env` —— 于是 `GITEA_TOKEN` 这类**运行时**
  * 变量在 `.env` 里写了也白写。这里在后端读配置之前把 `.env` 灌进 `process.env`，
  * 让「`.env` 配一次、前后端都能用」成立（`template/env.example` 头里就是这么说的）。
  *
@@ -82,8 +82,8 @@ loadDotEnv();
  * 只把 OKR.md 拷到别的机器，程序那边不用动。默认路径都从这两个常量推出来，
  * 免得升级时忘了改某一处。
  */
-export const DATA_ROOT = process.env.OKR_DATA_DIR?.trim()
-  ? path.resolve(process.env.OKR_DATA_DIR.trim())
+export const DATA_ROOT = process.env.DATA_DIR?.trim()
+  ? path.resolve(process.env.DATA_DIR.trim())
   : path.resolve(APP_ROOT, '..');
 
 /**
@@ -95,9 +95,9 @@ export const DATA_ROOT = process.env.OKR_DATA_DIR?.trim()
  * 搬不动（只读挂载之类）就留在原地，下次启动再试。
  */
 function moveLegacyDataFiles(): void {
-  // 测试里默认数据根是仓库本身，别动真数据；测试显式指了 OKR_DATA_DIR（临时目录）就照搬
-  if (process.env.VITEST && !process.env.OKR_DATA_DIR) return;
-  if (process.env.OKR_TASK_DB || process.env.OKR_SESSION_DB) return; // 指了别的位置，不动
+  // 测试里默认数据根是仓库本身，别动真数据；测试显式指了 DATA_DIR（临时目录）就照搬
+  if (process.env.VITEST && !process.env.DATA_DIR) return;
+  if (process.env.TASK_DB || process.env.SESSION_DB) return; // 指了别的位置，不动
   const dataDir = path.join(DATA_ROOT, 'data');
   for (const name of ['tasks.db', 'sessions.db', '.session-secret']) {
     const from = path.join(DATA_ROOT, name);
@@ -180,7 +180,7 @@ moveLegacyDataFiles();
 /**
  * 挂载路径（运行期决定，**不用重新构建**）。
  *
- * 默认 `/` —— 挂在站点根，后端什么都不用做。挂到子路径（`OKR_BASE=/chasun/`）
+ * 默认 `/` —— 挂在站点根，后端什么都不用做。挂到子路径（`CHASUN_BASE=/chasun/`）
  * 时后端把整个 app 挂到这个前缀下（见 app.ts 末尾的 `outer.use(config.base, app)`），
  * 同时把前缀注入 `index.html`（`<base href>` + `window.__OKR_BASE__`），前端据此
  * 拼接口和资源地址。所以同一份 `dist/web` 换路径部署只需改这个变量。
@@ -210,7 +210,7 @@ function flag(raw: string | undefined): boolean {
 /** 浏览器看到的完整应用地址（**带结尾斜杠**）。 */
 function publicUrl(): string {
   const raw =
-    process.env.OKR_PUBLIC_URL?.trim() || `http://localhost:${Number(process.env.PORT ?? 3001)}/`;
+    process.env.PUBLIC_URL?.trim() || `http://localhost:${Number(process.env.PORT ?? 3001)}/`;
   return raw.endsWith('/') ? raw : `${raw}/`;
 }
 
@@ -222,7 +222,7 @@ function publicUrl(): string {
  * 测试（VITEST）下只生成不落盘，免得往仓库根写文件。
  */
 function resolveSessionSecret(): string {
-  const raw = process.env.OKR_SESSION_SECRET?.trim();
+  const raw = process.env.SESSION_SECRET?.trim();
   if (raw) return raw;
 
   const file = path.join(DATA_ROOT, 'data', '.session-secret');
@@ -269,7 +269,7 @@ export const config = {
   /** Express 端口 */
   port: Number(process.env.PORT ?? 3001),
   /** 挂载路径。`/` 或 `/chasun/` 这样的前缀，带结尾斜杠（见上面的 normalizeBase） */
-  base: normalizeBase(process.env.OKR_BASE),
+  base: normalizeBase(process.env.CHASUN_BASE),
   /**
    * 监听地址。不设 = 所有网卡（本地开发的老行为）。
    *
@@ -278,7 +278,7 @@ export const config = {
    */
   host: process.env.HOST || undefined,
   /** OKR.md 数据源路径 */
-  mdPath: process.env.OKR_PATH ?? path.join(DATA_ROOT, 'OKR.md'),
+  mdPath: process.env.MD_PATH ?? path.join(DATA_ROOT, 'OKR.md'),
   /**
    * 用户故事导出（用户故事系统 CSV）。
    *
@@ -286,7 +286,7 @@ export const config = {
    * 前端运行时自己去取（服务器模式由 /UserStory.csv 发）。
    * 缺这个文件不算错误：关联整体降级为空，其余功能照常。
    */
-  usCsvPath: process.env.OKR_US_CSV ?? path.join(DATA_ROOT, 'UserStory.csv'),
+  usCsvPath: process.env.US_CSV ?? path.join(DATA_ROOT, 'UserStory.csv'),
   /**
    * 前端产物目录。默认 `dist/web`（`npm run build` 的输出）。
    *
@@ -294,8 +294,8 @@ export const config = {
    * 混进 `dist/web` 就分不清哪份是哪份了。
    * 部署时永远用默认值。
    */
-  distWeb: process.env.OKR_DIST_WEB
-    ? path.resolve(APP_ROOT, process.env.OKR_DIST_WEB)
+  distWeb: process.env.DIST_WEB
+    ? path.resolve(APP_ROOT, process.env.DIST_WEB)
     : path.join(APP_ROOT, 'dist/web'),
   /** 自动备份目录（程序自己的产物，跟着 canvas/ 走） */
   backupDir: process.env.BACKUP_DIR ?? path.join(APP_ROOT, 'backups'),
@@ -307,11 +307,11 @@ export const config = {
    * 默认落在数据根的 `data/` 下（`DATA_ROOT/data/tasks.db`）—— **数据库文件
    * 单独归一处**，不跟 OKR.md 混在数据根里。数据是数据、程序是程序，
    * 重装程序不该把任务表一起删了；把它指到独立的数据目录里
-   * （`OKR_TASK_DB=/srv/okr-data/data/tasks.db`），重装程序数据还在。
+   * （`TASK_DB=/srv/okr-data/data/tasks.db`），重装程序数据还在。
    *
    * 用 Node 内置的 `node:sqlite`（Node ≥ 22.13），不额外装原生依赖。
    */
-  taskDbPath: process.env.OKR_TASK_DB ?? path.join(DATA_ROOT, 'data', 'tasks.db'),
+  taskDbPath: process.env.TASK_DB ?? path.join(DATA_ROOT, 'data', 'tasks.db'),
   /**
    * Gitea → 任务表的同步缓存（秒）。
    *
@@ -319,21 +319,21 @@ export const config = {
    * 距上次成功同步不到这个时长就直接用库里的。`0` = 每次都同步。
    * 手动「同步」按钮走 `?refresh=1`，不看这个值。
    */
-  taskSyncTtlSeconds: num(process.env.OKR_TASK_SYNC_TTL, 300),
+  taskSyncTtlSeconds: num(process.env.TASK_SYNC_TTL, 300),
   /**
    * 手动同步的最小间隔（秒）。`?refresh=1` / POST /api/tasks/sync 在这之内
    * 只读库、不去 Gitea —— 连点按钮、脚本刷也不会拿别人的服务器当靶子。
    * 只按**成功**同步计时：上次失败了，下一次点立刻重试。
    */
-  taskForceCooldownSeconds: num(process.env.OKR_TASK_FORCE_COOLDOWN, 10),
+  taskForceCooldownSeconds: num(process.env.TASK_FORCE_COOLDOWN, 10),
   /** 文件锁 stale 超时（毫秒） */
   lockStaleMs: 5000,
   /**
-   * 只读模式。服务器部署时用 `OKR_READONLY=1` 打开：
+   * 只读模式。服务器部署时用 `READONLY=1` 打开：
    * 所有写接口（PATCH/POST/DELETE）一律 403，前端也不会显示任何编辑入口。
    * 取值按 1/true/yes/on 判定，忽略大小写。
    */
-  readOnly: flag(process.env.OKR_READONLY),
+  readOnly: flag(process.env.READONLY),
 
   /* ── 登录（Gitea OAuth2）────────────────────────────────────
    *
@@ -346,16 +346,16 @@ export const config = {
    */
   /** Gitea 网页根（OAuth 端点都挂在它下面）。不设 = 从 API 根去掉 `/api/v1`。 */
   giteaWeb: (
-    process.env.OKR_GITEA_WEB?.trim() ||
-    (process.env.OKR_GITEA_SERVER?.trim() ?? '').replace(/\/api\/v1\/?$/, '')
+    process.env.GITEA_WEB?.trim() ||
+    (process.env.GITEA_SERVER?.trim() ?? '').replace(/\/api\/v1\/?$/, '')
   ).replace(/\/+$/, ''),
-  oauthClientId: process.env.OKR_GITEA_OAUTH_CLIENT_ID ?? '',
-  oauthClientSecret: process.env.OKR_GITEA_OAUTH_CLIENT_SECRET ?? '',
-  oauthScopes: process.env.OKR_GITEA_OAUTH_SCOPES ?? 'openid profile email groups',
+  oauthClientId: process.env.GITEA_OAUTH_CLIENT_ID ?? '',
+  oauthClientSecret: process.env.GITEA_OAUTH_CLIENT_SECRET ?? '',
+  oauthScopes: process.env.GITEA_OAUTH_SCOPES ?? 'openid profile email groups',
   /**
    * 回调地址，必须与 Gitea OAuth 应用里登记的**逐字一致**。
    *
-   * 优先级：`OKR_AUTH_REDIRECT_URI` > `OKR_PUBLIC_URL` + `api/auth/callback` >
+   * 优先级：`AUTH_REDIRECT_URI` > `PUBLIC_URL` + `api/auth/callback` >
    * 按当前请求的协议 / 主机现拼（见 `auth/routes.ts` 的 `redirectUriFor`）。
    *
    * 都不写就现拼：本地开发从 5173 还是 3001 进来，回调就回哪儿，不用配。
@@ -363,8 +363,8 @@ export const config = {
    * 没登记的会被它直接拒掉，不存在「被拼到别处」的风险。
    */
   authRedirectUri:
-    process.env.OKR_AUTH_REDIRECT_URI?.trim() ||
-    (process.env.OKR_PUBLIC_URL?.trim() ? `${publicUrl()}api/auth/callback` : ''),
+    process.env.AUTH_REDIRECT_URI?.trim() ||
+    (process.env.PUBLIC_URL?.trim() ? `${publicUrl()}api/auth/callback` : ''),
   /**
    * 会话 cookie 的 HMAC 密钥。
    *
@@ -373,26 +373,26 @@ export const config = {
    */
   sessionSecret: resolveSessionSecret(),
   /** 会话有效期（秒），默认 12 小时。 */
-  sessionTtlSeconds: num(process.env.OKR_SESSION_TTL, 43200),
+  sessionTtlSeconds: num(process.env.SESSION_TTL, 43200),
   /**
    * 会话库（SQLite）：登录者的 Gitea access token 存在这里，cookie 里只有会话 id。
    *
    * 默认跟 tasks.db 一起落在数据根的 `data/` 下，重装程序不会把大家的登录弄丢。
    * 这个库起不来（Node < 22.13）会自动退回内存 —— 只是重启后要重新登录。
    */
-  sessionDbPath: process.env.OKR_SESSION_DB ?? path.join(DATA_ROOT, 'data', 'sessions.db'),
+  sessionDbPath: process.env.SESSION_DB ?? path.join(DATA_ROOT, 'data', 'sessions.db'),
   /** OAuth `state` + PKCE 的一次性 cookie 有效期（秒），默认 10 分钟。 */
-  oauthStateTtlSeconds: num(process.env.OKR_OAUTH_STATE_TTL, 600),
+  oauthStateTtlSeconds: num(process.env.OAUTH_STATE_TTL, 600),
   /** 身份缓存多久（秒），默认 60：在 Gitea 里改了团队，1 分钟内生效。 */
-  identityTtlSeconds: num(process.env.OKR_IDENTITY_TTL, 60),
+  identityTtlSeconds: num(process.env.IDENTITY_TTL, 60),
   /** 身份查询失败时，最多沿用多久以前的缓存（秒），默认 10 分钟。 */
-  identityMaxStaleSeconds: num(process.env.OKR_IDENTITY_MAX_STALE, 600),
+  identityMaxStaleSeconds: num(process.env.IDENTITY_MAX_STALE, 600),
   /** 团队列表缓存多久（秒），默认 10 分钟（团队很少变）。 */
-  teamsTtlSeconds: num(process.env.OKR_TEAMS_TTL, 600),
+  teamsTtlSeconds: num(process.env.TEAMS_TTL, 600),
   /** 登录相关请求 Gitea 的超时（毫秒）。 */
-  authFetchTimeoutMs: num(process.env.OKR_AUTH_FETCH_TIMEOUT_MS, 5000),
+  authFetchTimeoutMs: num(process.env.AUTH_FETCH_TIMEOUT_MS, 5000),
   /** cookie 加 `Secure`。只有 HTTPS 才该开 —— 线上目前是 HTTP。 */
-  cookieSecure: flag(process.env.OKR_COOKIE_SECURE),
+  cookieSecure: flag(process.env.COOKIE_SECURE),
   /**
    * Gitea issue 目录的后端代理参数。
    *
@@ -404,22 +404,22 @@ export const config = {
    * 不配 token 时该代理返回 400：前端那边就是"没取到 Gitea issue"，
    * KR 上的编号还在（点得开），只是看不到标题和状态。
    */
-  giteaServer: process.env.OKR_GITEA_SERVER?.trim() ?? '',
+  giteaServer: process.env.GITEA_SERVER?.trim() ?? '',
   /** 本仓库（owner/repo）：issue 从它那里取 */
-  giteaRepo: process.env.OKR_GITEA_REPO?.trim() ?? '',
+  giteaRepo: process.env.GITEA_REPO?.trim() ?? '',
   /**
    * 组织（评论 @ 提及只在这个组织里找人）。
    *
    * 默认取仓库的 owner（`acme/okr` → `acme`）—— 给这个仓库写评论的人，
-   * 要 @ 的也基本就是这个组织里的人。要放宽 / 收紧再设 `OKR_GITEA_ORG`。
+   * 要 @ 的也基本就是这个组织里的人。要放宽 / 收紧再设 `GITEA_ORG`。
    */
   giteaOrg: (
-    process.env.OKR_GITEA_ORG?.trim() ||
-    (process.env.OKR_GITEA_REPO?.trim() ?? '').split('/')[0] ||
+    process.env.GITEA_ORG?.trim() ||
+    (process.env.GITEA_REPO?.trim() ?? '').split('/')[0] ||
     ''
   ).trim(),
   /** Gitea 访问令牌（`token <值>`，Gitea 的 Authorization 格式）。没配 = 不代理 */
-  giteaToken: process.env.OKR_GITEA_TOKEN ?? '',
+  giteaToken: process.env.GITEA_TOKEN ?? '',
 
   /* ── 提单模板（.gitea/ISSUE_TEMPLATE/ 下的文件名）─────────────── */
   /**
@@ -431,8 +431,8 @@ export const config = {
    * 配成**空字符串** = 没这个模板 → 前端把对应的入口藏掉
    * （仓库里压根没有 issue 模板时，点过去只会打开一个空白表单）。
    */
-  issueTemplateReq: issueTemplate('OKR_ISSUE_TEMPLATE_REQ', '.gitea/ISSUE_TEMPLATE/feature-request.yaml'),
-  issueTemplateBug: issueTemplate('OKR_ISSUE_TEMPLATE_BUG', '.gitea/ISSUE_TEMPLATE/bug-report.yaml'),
+  issueTemplateReq: issueTemplate('ISSUE_TEMPLATE_REQ', '.gitea/ISSUE_TEMPLATE/feature-request.yaml'),
+  issueTemplateBug: issueTemplate('ISSUE_TEMPLATE_BUG', '.gitea/ISSUE_TEMPLATE/bug-report.yaml'),
 
   /* ── 身份口径（Gitea 组织团队名）────────────────────────────── */
   /**
@@ -442,14 +442,14 @@ export const config = {
    * 所以做成配置项。都不匹配时，站点管理员仍是 admin，其余人一律 guest ——
    * 身份只影响显示，不影响能不能用（当前唯一的授权是「写评论要登录」）。
    */
-  adminTeam: process.env.OKR_ADMIN_TEAM?.trim() || 'owners',
-  devTeam: process.env.OKR_DEV_TEAM?.trim() || 'dev',
+  adminTeam: process.env.ADMIN_TEAM?.trim() || 'owners',
+  devTeam: process.env.DEV_TEAM?.trim() || 'dev',
 
   /* ── 用户故事链接（可选）──────────────────────── */
   /**
    * 用户故事系统网页根 / 工作区。都不配 = 用户故事只显示标识、不出链接。
    * 取数不走它（清单来自 CSV），它只负责「点开用户故事」跳到哪。
    */
-  storyWeb: process.env.OKR_STORY_WEB?.trim() ?? '',
-  storyWorkspace: process.env.OKR_STORY_WORKSPACE?.trim() ?? '',
+  storyWeb: process.env.STORY_WEB?.trim() ?? '',
+  storyWorkspace: process.env.STORY_WORKSPACE?.trim() ?? '',
 } as const;

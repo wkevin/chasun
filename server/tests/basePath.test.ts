@@ -1,5 +1,5 @@
 /**
- * 挂在子路径下（`OKR_BASE=/chasun/`）：前缀要被剥掉才认得出路由。
+ * 挂在子路径下（`CHASUN_BASE=/chasun/`）：前缀要被剥掉才认得出路由。
  *
  * 这层是所有中间件之前的那一段剥前缀逻辑（见 app.ts 的注释），
  * 这里用 supertest 直接驱动 app，不监听端口。
@@ -15,17 +15,17 @@ let injectRuntimeBase: (html: string, base: string) => string;
 
 beforeAll(async () => {
   // config 在模块求值时读 process.env，所以必须先设好再动态 import
-  process.env.OKR_BASE = BASE;
+  process.env.CHASUN_BASE = BASE;
   const mod = await import('../app.ts');
   injectRuntimeBase = mod.injectRuntimeBase;
   app = mod.createApp();
 });
 
 afterAll(() => {
-  delete process.env.OKR_BASE;
+  delete process.env.CHASUN_BASE;
 });
 
-describe('OKR_BASE=/chasun/', () => {
+describe('CHASUN_BASE=/chasun/', () => {
   it('带前缀的接口走 JSON', async () => {
     const res = await request(app).get('/chasun/api/capabilities');
     expect(res.status).toBe(200);

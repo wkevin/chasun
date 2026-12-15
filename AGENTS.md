@@ -43,11 +43,11 @@ Node ≥ 22.13 is required (`node:sqlite`). Copy `template/env.example` to `.env
 
 - History uses concise prefixed messages such as `init: 初始提交`; prefer `<type>: <summary>` (`fix:`, `docs:`, `test:`).
 - PRs should describe behavior changes, list validation commands, link issues, and include UI screenshots.
-- Call out configuration or deployment impact (`OKR_BASE`, `OKR_READONLY`).
+- Call out configuration or deployment impact (`CHASUN_BASE`, `READONLY`).
 
 ## Key Invariants & Configuration
 
 - `OKR.md` is the sole target source; preserve `rawHeader`, `rawLines`, and `KR.raw` when unchanged.
 - Write path: acquire lock → re-read file → parse → mutate → serialize → backup → write.
 - Never commit `.env`, `data/`, `backups/`, or `dist/`.
-- `OKR_BASE` is applied at runtime: the server mounts the app under the prefix and injects `<base href>` + `window.__OKR_BASE__` into `index.html`. The build output uses a relative base (`./`), so one build works at any prefix.
+- `CHASUN_BASE` is applied at runtime: the server mounts the app under the prefix and injects `<base href>` + `window.__OKR_BASE__` into `index.html`. The build output uses a relative base (`./`), so one build works at any prefix.

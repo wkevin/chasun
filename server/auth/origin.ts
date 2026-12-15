@@ -23,7 +23,7 @@ export function requestOrigin(req: express.Request): string {
 /**
  * 这次登录用的回调地址。
  *
- * 配置里写了（`OKR_AUTH_REDIRECT_URI` / `OKR_PUBLIC_URL`）就用配置；没写就按
+ * 配置里写了（`AUTH_REDIRECT_URI` / `PUBLIC_URL`）就用配置；没写就按
  * 这个请求自己的协议 + 主机拼 —— 本地开发从 5173（Vite）进来就回 5173，
  * 从 3001 进来就回 3001，不用为它单独配一行。
  *

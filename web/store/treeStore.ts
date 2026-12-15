@@ -7,7 +7,7 @@
  * 只读详情永远能开（服务器只读、大屏演示照样要看内容），只是编辑态进不去。
  *
  * 能不能编辑只看**服务器**（`GET /api/capabilities` 的 `canEdit`，当前 = 没开
- * `OKR_READONLY`）。不再看构建期：独立分发后，别人 `vite build` 出来的产物
+ * `READONLY`）。不再看构建期：独立分发后，别人 `vite build` 出来的产物
  * 也要能编辑 OKR.md —— 「这份产物是不是开发版」不该决定装完能不能用。
  *
  * UI 上一律走 `useCanEdit()`，不能编辑时不出现任何编辑入口。
@@ -103,7 +103,7 @@ interface TreeState {
   issuesLoading: boolean;
 
   /**
-   * 服务器是否只读（`OKR_READONLY=1`）。
+   * 服务器是否只读（`READONLY=1`）。
    */
   serverReadOnly: boolean;
   /**

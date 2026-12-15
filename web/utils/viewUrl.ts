@@ -10,7 +10,7 @@
  * 两者混在查询串里，以后任务表加 `?foo=bar` 就得和 `view` 抢位置；
  * 放路径上，查询串整块空出来给各屏用。
  *
- * 页面可能挂在子路径下（`OKR_BASE=/okr/`），所以路径一律以运行时前缀打底 ——
+ * 页面可能挂在子路径下（`CHASUN_BASE=/okr/`），所以路径一律以运行时前缀打底 ——
  * 写死 `/task` 会把人踢到站点根去。前缀的来源见 `web/runtimeBase.ts`。
  *
  * 纯函数（`readViewFromUrl` / `buildViewUrl`）不碰 window，方便单测；

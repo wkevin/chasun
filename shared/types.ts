@@ -348,7 +348,7 @@ export interface BackupMeta {
 /** GET /api/capabilities 的返回：告诉前端这台服务器是否接受写操作 */
 export interface Capabilities {
   /**
-   * true = 服务器跑在只读模式（OKR_READONLY=1）。
+   * true = 服务器跑在只读模式（READONLY=1）。
    * 此时所有写接口返回 403，前端不显示任何编辑入口。
    */
   readOnly: boolean;

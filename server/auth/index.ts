@@ -24,7 +24,7 @@ export function createAuth(deps: AuthDeps = {}) {
   // 放在启动时打一条告警，而不是直接拒绝启动 —— 漏配不该让整个服务起不来。
   const secret = config.sessionSecret || randomBytes(32).toString('hex');
   if (!config.sessionSecret) {
-    console.warn('[auth] 没配 OKR_SESSION_SECRET：已随机生成一个，重启后所有人需要重新登录');
+    console.warn('[auth] 没配 SESSION_SECRET：已随机生成一个，重启后所有人需要重新登录');
   }
 
   const now = () => deps.now?.() ?? Date.now();

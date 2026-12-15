@@ -56,7 +56,7 @@ export function createApp(options: AppOptions = {}) {
   app.use('/api/auth', auth.router);
 
   /**
-   * 只读闸门（`OKR_READONLY=1` 时生效）。
+   * 只读闸门（`READONLY=1` 时生效）。
    *
    * 装在所有路由之前：GET 一律放行，任何写方法直接 403。
    * 这样前端拿到的 `capabilities.readOnly` 和实际能否写是同一个开关，
@@ -67,7 +67,7 @@ export function createApp(options: AppOptions = {}) {
     if (config.readOnly && WRITE_METHODS.has(req.method)) {
       res
         .status(403)
-        .json(fail('READ_ONLY', '服务器运行在只读模式（OKR_READONLY=1），不接受写操作'));
+        .json(fail('READ_ONLY', '服务器运行在只读模式（READONLY=1），不接受写操作'));
       return;
     }
     // GET 一律不进缓存。
@@ -147,13 +147,13 @@ export function createApp(options: AppOptions = {}) {
     if (!config.giteaServer || !config.giteaRepo) {
       res
         .status(400)
-        .json(fail('GITEA_NOT_CONFIGURED', '服务器没配 OKR_GITEA_SERVER / OKR_GITEA_REPO，无法代取 Gitea issue'));
+        .json(fail('GITEA_NOT_CONFIGURED', '服务器没配 GITEA_SERVER / GITEA_REPO，无法代取 Gitea issue'));
       return;
     }
     if (!config.giteaToken) {
       res
         .status(400)
-        .json(fail('GITEA_NO_TOKEN', '服务器没配 OKR_GITEA_TOKEN，无法代取 Gitea issue'));
+        .json(fail('GITEA_NO_TOKEN', '服务器没配 GITEA_TOKEN，无法代取 Gitea issue'));
       return;
     }
     const qs = new URLSearchParams({
@@ -249,7 +249,7 @@ export function createApp(options: AppOptions = {}) {
     if (!config.giteaToken) {
       res
         .status(400)
-        .json(fail('GITEA_NO_TOKEN', '服务器没配 OKR_GITEA_TOKEN，无法查 Gitea 成员'));
+        .json(fail('GITEA_NO_TOKEN', '服务器没配 GITEA_TOKEN，无法查 Gitea 成员'));
       return;
     }
     // q 为空 = 刚敲完 `@`，把组织成员先列出来（最多 10 个），别让人对着空下拉发呆
@@ -391,7 +391,7 @@ export function createApp(options: AppOptions = {}) {
    *
    * 构建产物用相对 base（`./assets/…`），所以同一份 `dist/web` 可以挂到任意
    * 子路径：`<base href>` 让相对地址落到正确前缀，`window.__OKR_BASE__` 给
-   * 前端拼接口和视图地址（见 web/runtimeBase.ts）。换路径只改 `OKR_BASE`，
+   * 前端拼接口和视图地址（见 web/runtimeBase.ts）。换路径只改 `CHASUN_BASE`，
    * 不用重新构建。
    */
   const sendIndex = async (_req: Request, res: Response, next: NextFunction) => {
@@ -420,7 +420,7 @@ export function createApp(options: AppOptions = {}) {
    */
   app.get(/^(?!\/api(?:\/|$)).*/, sendIndex);
 
-  // ── 挂载路径（`OKR_BASE`，默认 `/`）────────────────────────────
+  // ── 挂载路径（`CHASUN_BASE`，默认 `/`）────────────────────────────
   //
   // 挂在子路径下时，前端产物请求的是 `/chasun/api/…`、`/chasun/assets/…`，
   // 而上面这些路由和静态目录都挂在根上 —— 所以把**整个 app 挂到前缀下**，

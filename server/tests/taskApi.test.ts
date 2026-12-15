@@ -71,9 +71,9 @@ const list = () => request(app).get('/api/tasks');
 const appPromise = (async () => {
   tmpDir = mkdtempSync(join(tmpdir(), 'okr-task-api-'));
   // config 在模块求值时就固化了路径 —— 必须在 import 之前设好
-  process.env.OKR_PATH = join(tmpDir, 'OKR.md');
+  process.env.MD_PATH = join(tmpDir, 'OKR.md');
   process.env.BACKUP_DIR = join(tmpDir, 'backups');
-  writeFileSync(process.env.OKR_PATH, OKR_MD);
+  writeFileSync(process.env.MD_PATH, OKR_MD);
 
   const { TaskStore } = await import('../tasks/db.ts');
   const { TaskSyncService } = await import('../tasks/sync.ts');
@@ -93,7 +93,7 @@ const appPromise = (async () => {
  */
 const roApp = await (async () => {
   await appPromise;
-  process.env.OKR_READONLY = '1';
+  process.env.READONLY = '1';
   vi.resetModules();
   const { TaskSyncService } = await import('../tasks/sync.ts');
   const { createApp } = await import('../app.ts');
@@ -101,7 +101,7 @@ const roApp = await (async () => {
     taskStore: store,
     taskSync: new TaskSyncService(store, 60, () => fetchIssues(), undefined, 0),
   });
-  process.env.OKR_READONLY = '';
+  process.env.READONLY = '';
   return instance;
 })();
 
@@ -173,7 +173,7 @@ describe('GET /api/tasks', () => {
   });
 });
 
-describe('手动同步冷却（OKR_TASK_FORCE_COOLDOWN）', () => {
+describe('手动同步冷却（TASK_FORCE_COOLDOWN）', () => {
   // 自己的库 + 自己的 app：冷却 3 秒，不能污染别的用例（它们的冷却是 0）
   let coldDir: string;
   let coldStore: TaskStore;
@@ -181,9 +181,9 @@ describe('手动同步冷却（OKR_TASK_FORCE_COOLDOWN）', () => {
 
   beforeAll(async () => {
     coldDir = mkdtempSync(join(tmpdir(), 'okr-task-cool-'));
-    process.env.OKR_PATH = join(coldDir, 'OKR.md');
+    process.env.MD_PATH = join(coldDir, 'OKR.md');
     process.env.BACKUP_DIR = join(coldDir, 'backups');
-    writeFileSync(process.env.OKR_PATH, OKR_MD);
+    writeFileSync(process.env.MD_PATH, OKR_MD);
     const { TaskStore: TS } = await import('../tasks/db.ts');
     const { TaskSyncService: TSvc } = await import('../tasks/sync.ts');
     const { createApp } = await import('../app.ts');
@@ -354,7 +354,7 @@ describe('PATCH /api/tasks/:number', () => {
   });
 });
 
-describe('只读模式（OKR_READONLY=1）', () => {
+describe('只读模式（READONLY=1）', () => {
   it('改任务字段 → 403（跟画布的写接口同一个闸门）', async () => {
     const res = await request(roApp).patch('/api/tasks/1').send({ note: 'x' }).expect(403);
     expect(res.body.error.code).toBe('READ_ONLY');
@@ -412,9 +412,9 @@ describe('同步失败之后会歇一会儿（别反复去问出问题的 Gitea�
 
   beforeAll(async () => {
     failDir = mkdtempSync(join(tmpdir(), 'okr-task-fail-'));
-    process.env.OKR_PATH = join(failDir, 'OKR.md');
+    process.env.MD_PATH = join(failDir, 'OKR.md');
     process.env.BACKUP_DIR = join(failDir, 'backups');
-    writeFileSync(process.env.OKR_PATH, OKR_MD);
+    writeFileSync(process.env.MD_PATH, OKR_MD);
     const { TaskStore: TS } = await import('../tasks/db.ts');
     const { TaskSyncService: TSvc } = await import('../tasks/sync.ts');
     const { createApp } = await import('../app.ts');
@@ -466,9 +466,9 @@ describe('缓存过期时不等同步（先返回旧数据，同步在后台跑�
 
   beforeAll(async () => {
     staleDir = mkdtempSync(join(tmpdir(), 'okr-task-stale-'));
-    process.env.OKR_PATH = join(staleDir, 'OKR.md');
+    process.env.MD_PATH = join(staleDir, 'OKR.md');
     process.env.BACKUP_DIR = join(staleDir, 'backups');
-    writeFileSync(process.env.OKR_PATH, OKR_MD);
+    writeFileSync(process.env.MD_PATH, OKR_MD);
     const { TaskStore: TS } = await import('../tasks/db.ts');
     const { TaskSyncService: TSvc } = await import('../tasks/sync.ts');
     const { createApp } = await import('../app.ts');

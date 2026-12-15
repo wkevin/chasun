@@ -21,27 +21,27 @@ const GITEA_API = `${GITEA_WEB}/api/v1`;
 const REPO = 'acme/okr';
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'okr-comments-test-'));
-process.env.OKR_PATH = join(tmpRoot, 'OKR.md');
+process.env.MD_PATH = join(tmpRoot, 'OKR.md');
 process.env.BACKUP_DIR = join(tmpRoot, 'backups');
-process.env.OKR_TASK_DB = join(tmpRoot, 'tasks.db');
-process.env.OKR_SESSION_DB = join(tmpRoot, 'sessions.db');
-process.env.OKR_SESSION_SECRET = SECRET;
-process.env.OKR_GITEA_WEB = GITEA_WEB;
-process.env.OKR_GITEA_SERVER = GITEA_API;
-process.env.OKR_GITEA_REPO = REPO;
-process.env.OKR_GITEA_TOKEN = 'admin-token';
-process.env.OKR_GITEA_OAUTH_CLIENT_ID = 'cid';
-process.env.OKR_PUBLIC_URL = 'http://localhost/';
-writeFileSync(process.env.OKR_PATH, '# O1 目标\n\n1. 一条 KR —— @某人 #1\n');
+process.env.TASK_DB = join(tmpRoot, 'tasks.db');
+process.env.SESSION_DB = join(tmpRoot, 'sessions.db');
+process.env.SESSION_SECRET = SECRET;
+process.env.GITEA_WEB = GITEA_WEB;
+process.env.GITEA_SERVER = GITEA_API;
+process.env.GITEA_REPO = REPO;
+process.env.GITEA_TOKEN = 'admin-token';
+process.env.GITEA_OAUTH_CLIENT_ID = 'cid';
+process.env.PUBLIC_URL = 'http://localhost/';
+writeFileSync(process.env.MD_PATH, '# O1 目标\n\n1. 一条 KR —— @某人 #1\n');
 
 const { createApp } = await import('../app.ts');
 const { createMemorySessionStore } = await import('../auth/sessions.ts');
 
 afterAll(() => {
-  delete process.env.OKR_SESSION_SECRET;
-  delete process.env.OKR_SESSION_DB;
-  delete process.env.OKR_TASK_DB;
-  delete process.env.OKR_GITEA_TOKEN;
+  delete process.env.SESSION_SECRET;
+  delete process.env.SESSION_DB;
+  delete process.env.TASK_DB;
+  delete process.env.GITEA_TOKEN;
   if (existsSync(tmpRoot)) rmSync(tmpRoot, { recursive: true, force: true });
 });
 
@@ -235,13 +235,13 @@ describe('POST /api/tasks/:number/comments', () => {
     expect(gitea.commentCalls()).toHaveLength(0);
   });
 
-  it('只读模式（OKR_READONLY=1）下登录了也写不了', async () => {
-    process.env.OKR_READONLY = '1';
+  it('只读模式（READONLY=1）下登录了也写不了', async () => {
+    process.env.READONLY = '1';
     vi.resetModules();
     const { createApp: createRo } = await import('../app.ts');
     const gitea = fakeGitea();
     const ro = createRo({ auth: { fetch: gitea.fetchImpl, sessions: createMemorySessionStore() } });
-    process.env.OKR_READONLY = '';
+    process.env.READONLY = '';
 
     const agent = await loginAs(ro, 'dev1');
     const res = await agent.post('/api/tasks/5/comments').send({ body: '你好' }).expect(403);

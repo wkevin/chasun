@@ -147,7 +147,7 @@ export async function backfillGiteaChangeKinds(
   fetchImpl: FetchLike = fetch
 ): Promise<BackfillResult> {
   if (!config.giteaToken) {
-    throw new Error('服务器没配 OKR_GITEA_TOKEN，无法回填');
+    throw new Error('服务器没配 GITEA_TOKEN，无法回填');
   }
 
   const tasks = store

@@ -27,9 +27,9 @@ function fakeGitea(total: number, withTotalHeader = true) {
 }
 
 async function load() {
-  process.env.OKR_GITEA_TOKEN = 'test-token';
-  process.env.OKR_GITEA_SERVER = 'http://gitea.example/api/v1';
-  process.env.OKR_GITEA_REPO = 'owner/repo';
+  process.env.GITEA_TOKEN = 'test-token';
+  process.env.GITEA_SERVER = 'http://gitea.example/api/v1';
+  process.env.GITEA_REPO = 'owner/repo';
   vi.resetModules();
   return import('../tasks/gitea.ts');
 }
@@ -78,7 +78,7 @@ describe('fetchAllGiteaIssues', () => {
   });
 
   it('没配 token：抛 GiteaNotConfiguredError', async () => {
-    process.env.OKR_GITEA_TOKEN = '';
+    process.env.GITEA_TOKEN = '';
     vi.resetModules();
     const { fetchAllGiteaIssues, GiteaNotConfiguredError } = await import('../tasks/gitea.ts');
     await expect(fetchAllGiteaIssues()).rejects.toBeInstanceOf(GiteaNotConfiguredError);

@@ -15,9 +15,9 @@ let dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
   dirs = [];
-  delete process.env.OKR_DATA_DIR;
-  delete process.env.OKR_ISSUE_TEMPLATE_REQ;
-  delete process.env.OKR_ISSUE_TEMPLATE_BUG;
+  delete process.env.DATA_DIR;
+  delete process.env.ISSUE_TEMPLATE_REQ;
+  delete process.env.ISSUE_TEMPLATE_BUG;
   vi.resetModules();
 });
 
@@ -35,7 +35,7 @@ describe('issue 模板路径', () => {
   it('没配：默认是 Gitea 约定的那两个', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'okr-tpl-'));
     dirs.push(dir);
-    process.env.OKR_DATA_DIR = dir;
+    process.env.DATA_DIR = dir;
     const c = await loadConfig();
     expect(c.issueTemplateReq).toBe('.gitea/ISSUE_TEMPLATE/feature-request.yaml');
     expect(c.issueTemplateBug).toBe('.gitea/ISSUE_TEMPLATE/bug-report.yaml');
@@ -44,9 +44,9 @@ describe('issue 模板路径', () => {
   it('配了别的文件名：用它', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'okr-tpl-'));
     dirs.push(dir);
-    process.env.OKR_DATA_DIR = dir;
-    process.env.OKR_ISSUE_TEMPLATE_REQ = '.gitea/ISSUE_TEMPLATE/feature.yml';
-    process.env.OKR_ISSUE_TEMPLATE_BUG = '.gitea/ISSUE_TEMPLATE/bug.yml';
+    process.env.DATA_DIR = dir;
+    process.env.ISSUE_TEMPLATE_REQ = '.gitea/ISSUE_TEMPLATE/feature.yml';
+    process.env.ISSUE_TEMPLATE_BUG = '.gitea/ISSUE_TEMPLATE/bug.yml';
     const c = await loadConfig();
     expect(c.issueTemplateReq).toBe('.gitea/ISSUE_TEMPLATE/feature.yml');
     expect(c.issueTemplateBug).toBe('.gitea/ISSUE_TEMPLATE/bug.yml');
@@ -55,8 +55,8 @@ describe('issue 模板路径', () => {
   it('配成空串 = 没有这个模板（前端把入口藏掉）', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'okr-tpl-'));
     dirs.push(dir);
-    process.env.OKR_DATA_DIR = dir;
-    process.env.OKR_ISSUE_TEMPLATE_BUG = '';
+    process.env.DATA_DIR = dir;
+    process.env.ISSUE_TEMPLATE_BUG = '';
     const c = await loadConfig();
     expect(c.issueTemplateBug).toBe('');
     expect(c.issueTemplateReq).toBe('.gitea/ISSUE_TEMPLATE/feature-request.yaml');

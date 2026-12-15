@@ -1,5 +1,5 @@
 /**
- * 运行时挂载前缀（`OKR_BASE`）。
+ * 运行时挂载前缀（`CHASUN_BASE`）。
  *
  * 构建产物用的是**相对 base**（`base: './'`），所以同一份 `dist/web` 可以挂在
  * 任意子路径下：服务端发 `index.html` 时把 `<base href>` 和
@@ -9,7 +9,7 @@
  * doc/deployment.md 的第 2 节）。这时从当前地址推前缀 —— 视图写在路径上
  * （`/chasun/task`），去掉第一段视图名就是挂载前缀。
  *
- * 开发模式（Vite）走 `import.meta.env.BASE_URL`，它由启动时的 `OKR_BASE` 决定，
+ * 开发模式（Vite）走 `import.meta.env.BASE_URL`，它由启动时的 `CHASUN_BASE` 决定，
  * 和 vite.config.ts 的代理前缀保持一致。
  */
 

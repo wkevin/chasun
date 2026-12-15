@@ -23,8 +23,8 @@ npm test                   # 全部测试（建议做门禁）
 
 跑的是 `tsx server/index.ts`（直跑 TS），所以"编译"主要指 `dist/web/`。
 
-> 编辑入口现在只看服务器（`canEdit` = 没开 `OKR_READONLY`），构建产物里**有**编辑功能。
-> 要锁成「能看不能改」就在 `.env` 里加 `OKR_READONLY=1`（见下文「线上的那份是只读的」）。
+> 编辑入口现在只看服务器（`canEdit` = 没开 `READONLY`），构建产物里**有**编辑功能。
+> 要锁成「能看不能改」就在 `.env` 里加 `READONLY=1`（见下文「线上的那份是只读的」）。
 
 ### 打包
 
@@ -72,20 +72,20 @@ curl -s http://127.0.0.1:3001/api/capabilities   # {"ok":true,...} 即活着
 
 | 数据 | 默认位置 | 环境变量 |
 |---|---|---|
-| OKR.md | `canvas/` 的上一级 | `OKR_PATH` |
-| 任务表（SQLite） | 同上，`data/tasks.db` | `OKR_TASK_DB` |
-| 登录会话（SQLite） | 同上，`data/sessions.db` | `OKR_SESSION_DB` |
-| 会话签名密钥 | 同上，`data/.session-secret` | `OKR_SESSION_SECRET` |
+| OKR.md | `canvas/` 的上一级 | `MD_PATH` |
+| 任务表（SQLite） | 同上，`data/tasks.db` | `TASK_DB` |
+| 登录会话（SQLite） | 同上，`data/sessions.db` | `SESSION_DB` |
+| 会话签名密钥 | 同上，`data/.session-secret` | `SESSION_SECRET` |
 | 自动备份 | `canvas/backups/` | `BACKUP_DIR` |
 
 **数据库文件都归在 `data/` 子目录下**（`data/tasks.db`、`data/sessions.db`、
 `data/.session-secret`），不跟 `OKR.md` 混在数据根里 —— 一眼能看出哪些是
 「跑出来的」、哪些是「人写的」。
 
-想把这些统一放到一个目录，设 `OKR_DATA_DIR` 就够（`OKR_PATH` 等单项仍可覆盖）：
+想把这些统一放到一个目录，设 `DATA_DIR` 就够（`MD_PATH` 等单项仍可覆盖）：
 
 ```bash
-OKR_DATA_DIR=/srv/okr-data npm start
+DATA_DIR=/srv/okr-data npm start
 ```
 
 - `data/tasks.db` / `data/sessions.db` 用 WAL 模式，会多出 `*.db-wal` / `*.db-shm` 两个文件 ——
@@ -107,12 +107,12 @@ OKR_DATA_DIR=/srv/okr-data npm start
 服务器上的 `.env`（**不要打进制品包**，那是每台机器自己的凭据）要加：
 
 ```
-OKR_GITEA_OAUTH_CLIENT_ID=...       # 线上这个 OAuth 应用
-OKR_SESSION_SECRET=...              # `openssl rand -hex 32`，生成一次，之后别换
-OKR_PUBLIC_URL=https://okr.example.com/   # 建议钉死，别靠请求头推
+GITEA_OAUTH_CLIENT_ID=...       # 线上这个 OAuth 应用
+SESSION_SECRET=...              # `openssl rand -hex 32`，生成一次，之后别换
+PUBLIC_URL=https://okr.example.com/   # 建议钉死，别靠请求头推
 ```
 
-**会话库**（`sessions.db`，`OKR_SESSION_DB`）要放在数据目录里 —— 里面是登录者的
+**会话库**（`sessions.db`，`SESSION_DB`）要放在数据目录里 —— 里面是登录者的
 Gitea access token，服务端机密；丢了它只是所有人要重登。
 
 线上这个 OAuth 应用在 Gitea 里建一次（任意登录用户，设置 → 应用 → OAuth2 应用；
@@ -138,7 +138,7 @@ Gitea access token，服务端机密；丢了它只是所有人要重登。
 - naginx
   ```default.conf
   location /chasun/ {
-          # 结尾**不要**带斜杠：后端自己认 /chasun 前缀（OKR_BASE），
+          # 结尾**不要**带斜杠：后端自己认 /chasun 前缀（CHASUN_BASE），
           # nginx 再剥一次的话 Express 收到 /api/… 就 404 了
           proxy_pass http://localhost:3001;
           proxy_set_header Host $host;
@@ -159,22 +159,22 @@ Gitea access token，服务端机密；丢了它只是所有人要重登。
 注意适当修改 okr/canvas/.env
 
 ```
-OKR_BASE=/chasun/
+CHASUN_BASE=/chasun/
 ```
 
 ### 线上的那份是只读的
 
-编辑入口由服务器决定（`canEdit` = 没开 `OKR_READONLY`）。要让线上「能看不能改」，
+编辑入口由服务器决定（`canEdit` = 没开 `READONLY`）。要让线上「能看不能改」，
 在 `.env` 里加一行：
 
 ```
-OKR_READONLY=1
+READONLY=1
 ```
 
 这样所有写接口（PATCH / POST / DELETE）一律 403，界面上的「✎ 编辑」也不出现 ——
 界面没入口，接口也堵着，不会出现「看着能改，点下去 403」。
 
 **任务表是另一回事**：它写的是**自己的本地库**（`tasks.db`），不碰 OKR.md，
-所以线上那份产物里任务表照样能改 —— 改不了的是 `OKR_READONLY=1` 打开时
+所以线上那份产物里任务表照样能改 —— 改不了的是 `READONLY=1` 打开时
 （同一个闸门，PATCH `/api/tasks/*` 也 403）。反过来，**同步**（把 Gitea 的最新
 状态拉到本地库）走 GET，只读模式下照常工作。

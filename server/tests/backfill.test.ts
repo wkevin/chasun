@@ -25,7 +25,7 @@ const issue = (number: number, over: Partial<GiteaIssue> = {}): GiteaIssue => ({
 const ctx = { byIssue: new Map(), knownDimensions: new Map() };
 
 async function load() {
-  process.env.OKR_GITEA_TOKEN = 'test-token';
+  process.env.GITEA_TOKEN = 'test-token';
   vi.resetModules();
   const backfill = await import('../tasks/backfill.ts');
   return backfill;

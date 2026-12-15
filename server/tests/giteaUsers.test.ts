@@ -20,27 +20,27 @@ const GITEA_API = `${GITEA_WEB}/api/v1`;
 const ADMIN_TOKEN = 'admin-token';
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'okr-gitea-users-test-'));
-process.env.OKR_PATH = join(tmpRoot, 'OKR.md');
+process.env.MD_PATH = join(tmpRoot, 'OKR.md');
 process.env.BACKUP_DIR = join(tmpRoot, 'backups');
-process.env.OKR_TASK_DB = join(tmpRoot, 'tasks.db');
-process.env.OKR_SESSION_DB = join(tmpRoot, 'sessions.db');
-process.env.OKR_SESSION_SECRET = 'users-test-secret';
-process.env.OKR_GITEA_WEB = GITEA_WEB;
-process.env.OKR_GITEA_SERVER = GITEA_API;
-process.env.OKR_GITEA_REPO = 'acme/okr';
-process.env.OKR_GITEA_TOKEN = ADMIN_TOKEN;
-process.env.OKR_GITEA_OAUTH_CLIENT_ID = 'cid';
-process.env.OKR_PUBLIC_URL = 'http://localhost/';
-writeFileSync(process.env.OKR_PATH, '# O1 目标\n\n1. 一条 KR #1\n');
+process.env.TASK_DB = join(tmpRoot, 'tasks.db');
+process.env.SESSION_DB = join(tmpRoot, 'sessions.db');
+process.env.SESSION_SECRET = 'users-test-secret';
+process.env.GITEA_WEB = GITEA_WEB;
+process.env.GITEA_SERVER = GITEA_API;
+process.env.GITEA_REPO = 'acme/okr';
+process.env.GITEA_TOKEN = ADMIN_TOKEN;
+process.env.GITEA_OAUTH_CLIENT_ID = 'cid';
+process.env.PUBLIC_URL = 'http://localhost/';
+writeFileSync(process.env.MD_PATH, '# O1 目标\n\n1. 一条 KR #1\n');
 
 const { createApp } = await import('../app.ts');
 const { createMemorySessionStore } = await import('../auth/sessions.ts');
 
 afterAll(() => {
-  delete process.env.OKR_SESSION_SECRET;
-  delete process.env.OKR_SESSION_DB;
-  delete process.env.OKR_TASK_DB;
-  delete process.env.OKR_GITEA_TOKEN;
+  delete process.env.SESSION_SECRET;
+  delete process.env.SESSION_DB;
+  delete process.env.TASK_DB;
+  delete process.env.GITEA_TOKEN;
   if (existsSync(tmpRoot)) rmSync(tmpRoot, { recursive: true, force: true });
 });
 

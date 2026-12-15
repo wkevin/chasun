@@ -7,8 +7,8 @@ import { normalizeKrBudget } from './shared/config.ts';
 /**
  * 挂载路径（只影响**开发模式**；构建产物用相对 base，见下面的 `base`）。
  *
- * 开发时前端由 Vite 自己托管，代理和页面地址都得跟 `OKR_BASE` 走：
- * `OKR_BASE=/okr/` 时接口在 `/okr/api`，页面在 `/okr/`。
+ * 开发时前端由 Vite 自己托管，代理和页面地址都得跟 `CHASUN_BASE` 走：
+ * `CHASUN_BASE=/okr/` 时接口在 `/okr/api`，页面在 `/okr/`。
  *
  * 结尾的斜杠一律补上：`import.meta.env.BASE_URL` 后面是直接拼文件名的，
  * 少了斜杠就会去请求 `/okrapi/…`。
@@ -48,12 +48,12 @@ function serveUserStoryCsv(csvPath: string): Plugin {
 export default defineConfig(({ command, mode, isPreview }) => {
   /**
    * 构建配置从两处读，命令行优先：
-   *   - 命令行 / shell 的真实环境变量（`OKR_BASE=/okr/ npm run build`）
+   *   - 命令行 / shell 的真实环境变量（`CHASUN_BASE=/okr/ npm run build`）
    *   - `.env` / `.env.<mode>` 文件（配一次就长期生效）
    *
    * 后者**不会**自己进 `process.env` —— vite 是先解析配置、再去读 .env，
    * 所以配置文件里要用必须显式 loadEnv。第二个参数是目录，第三个是前缀，
-   * 传空串表示不按 `VITE_` 过滤（我们要的是 `OKR_BASE`，没有 VITE_ 前缀）。
+   * 传空串表示不按 `VITE_` 过滤（我们要的是 `CHASUN_BASE`，没有 VITE_ 前缀）。
    * loadEnv 内部本来就让真实环境变量压过文件里的同名值。
    */
   const env = loadEnv(mode, __dirname, '');
@@ -64,22 +64,22 @@ export default defineConfig(({ command, mode, isPreview }) => {
    *
    * 开发模式仍用绝对前缀（Vite dev server 要它来发页面和配代理）。
    */
-  const base = command === 'build' ? './' : normalizeBase(env.OKR_BASE ?? '/');
+  const base = command === 'build' ? './' : normalizeBase(env.CHASUN_BASE ?? '/');
   /** 用户故事数据源。默认与 OKR.md 同级；**不能 import server/config.ts** ——
       那个模块在求值时读 process.env，拿不到 .env 文件里的值。 */
-  const usCsvPath = env.OKR_US_CSV ?? path.resolve(__dirname, '..', 'UserStory.csv');
+  const usCsvPath = env.US_CSV ?? path.resolve(__dirname, '..', 'UserStory.csv');
   /** 卡面上整张卡的 KR 区几行（-1 = 从数据里取，0 = 不限），规则见 shared/config.ts */
-  const krBudget = normalizeKrBudget(env.OKR_KR_LINES);
+  const krBudget = normalizeKrBudget(env.KR_LINES);
 
   return {
     base,
-    // 用 define 而不是 envPrefix：envPrefix: 'OKR_' 会把 OKR_US_CSV 这类服务端
-    // 文件系统路径也一并暴露到前端产物里。define 精确到这一个键。
+    // 用 define 而不是 envPrefix：环境变量已经不带统一前缀，envPrefix 会把
+    // US_CSV 这类服务端文件系统路径也一并暴露到前端产物里。define 精确到这一个键。
     //
     // 站点地址（Gitea / 用户故事系统）**不**在这儿烤 —— 它们由 `/api/capabilities` 在
     // 运行期下发（见 web/config.ts 的 setRuntimeLinks），换一台 Gitea 不用重新 build。
     define: {
-      'import.meta.env.OKR_KR_LINES': JSON.stringify(String(krBudget)),
+      'import.meta.env.KR_LINES': JSON.stringify(String(krBudget)),
     },
     plugins: [
       react(),

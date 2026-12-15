@@ -22,7 +22,7 @@ const AUTH_ERROR_TEXT: Record<string, string> = {
   gitea_unreachable: '连不上 Gitea',
   token_exchange_failed: '换取访问令牌失败',
   userinfo_failed: '没能从 Gitea 拿到用户信息',
-  auth_misconfigured: '服务器还没配 Gitea OAuth 应用（OKR_GITEA_OAUTH_CLIENT_ID）',
+  auth_misconfigured: '服务器还没配 Gitea OAuth 应用（GITEA_OAUTH_CLIENT_ID）',
   login_failed: '登录过程出错',
 };
 

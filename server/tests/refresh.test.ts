@@ -26,12 +26,12 @@ let tmpDir: string;
  */
 const app = await (async () => {
   tmpDir = mkdtempSync(join(tmpdir(), 'okr-refresh-test-'));
-  process.env.OKR_PATH = join(tmpDir, 'OKR.md');
+  process.env.MD_PATH = join(tmpDir, 'OKR.md');
   process.env.BACKUP_DIR = join(tmpDir, 'backups');
-  process.env.OKR_US_CSV = join(tmpDir, 'UserStory.csv');
-  writeFileSync(process.env.OKR_PATH!, '# O1 目标\n\n1. 一条 KR —— @某人 #ABC-1\n');
+  process.env.US_CSV = join(tmpDir, 'UserStory.csv');
+  writeFileSync(process.env.MD_PATH!, '# O1 目标\n\n1. 一条 KR —— @某人 #ABC-1\n');
   writeFileSync(
-    process.env.OKR_US_CSV!,
+    process.env.US_CSV!,
     '标识,标题,标签,状态,指派给\nABC-1,做点事,Pro1.2,已完成,@某人\n'
   );
   const { createApp } = await import('../app.ts');

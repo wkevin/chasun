@@ -12,8 +12,8 @@
  *   GET /orgs/{org}/teams                  → 团队表（很少变，缓存 10 分钟）
  *   GET /teams/{id}/members/{login}        → 204 = 是成员，404 = 不是
  *
- * 结果按 login 缓存 `OKR_IDENTITY_TTL`（默认 60s）：在 Gitea 里把人挪了团队，
- * 一分钟内生效。Gitea 抖了一下就沿用旧值（最多 `OKR_IDENTITY_MAX_STALE`）；
+ * 结果按 login 缓存 `IDENTITY_TTL`（默认 60s）：在 Gitea 里把人挪了团队，
+ * 一分钟内生效。Gitea 抖了一下就沿用旧值（最多 `IDENTITY_MAX_STALE`）；
  * 实在没有旧值就退回「只有名字的访客」—— 身份识别失败不该让人登录不了。
  */
 import { config } from '../config.ts';
@@ -23,7 +23,7 @@ import type { AuthDeps } from './types.ts';
 /** 查身份只需要知道「是谁」，不需要会话本身 */
 type Who = NonNullable<AuthInfo['user']>;
 
-/** 团队名（不区分大小写）。默认 `owners` / `dev`，用 OKR_ADMIN_TEAM / OKR_DEV_TEAM 覆盖。 */
+/** 团队名（不区分大小写）。默认 `owners` / `dev`，用 ADMIN_TEAM / DEV_TEAM 覆盖。 */
 const ADMIN_TEAM = config.adminTeam.toLowerCase();
 const DEV_TEAM = config.devTeam.toLowerCase();
 
@@ -139,7 +139,7 @@ export function createIdentityResolver(deps: AuthDeps = {}) {
     if (!config.giteaToken) {
       if (!warnedNoToken) {
         console.warn(
-          '[auth] 没配 OKR_GITEA_TOKEN，查不了 Gitea 身份：所有人都按「访客」显示（登录本身不受影响）'
+          '[auth] 没配 GITEA_TOKEN，查不了 Gitea 身份：所有人都按「访客」显示（登录本身不受影响）'
         );
         warnedNoToken = true;
       }
