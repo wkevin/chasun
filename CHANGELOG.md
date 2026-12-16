@@ -1,5 +1,16 @@
 # chasun
 
+## 0.1.5
+
+### Patch Changes
+
+- bc7c582: - `DIMENSIONS.md` 的一级标题直接就是维度 key（如 `# region`），不再需要 `# dimensions` 包裹；老的 `# dimensions` / `## key` 写法照旧能读。
+  - 左侧栏只有一个维度时也显示维度标题（名称 + key）；收起态列出全部下级条目（按层级缩进），点子条目会展开整条祖先链。
+  - 顶层条目下的段（目标 / 职责……）整体缩进一级，和条目名错开。
+- 0c3f7a5: - 维度登记表独立到 `DIMENSIONS.md`（默认在 `OKR.md` 旁边，可用 `DIMENSIONS_MD` 指定；没有该文件时仍读 OKR.md 里的 `# dimensions` 段）。
+  - 新增 `OKR_ENABLE=0`：关闭后只显示任务表，左上角「OKR | Task」切换和任务表的「OKR」列隐藏；没有 `OKR.md` 时效果相同。
+- bc14347: - 任务详情里的「置顶」按钮从顶部移到评论、正文两张卡片的下方。
+
 ## 0.1.4
 
 ### Patch Changes
