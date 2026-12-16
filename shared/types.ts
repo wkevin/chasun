@@ -140,7 +140,7 @@ export interface Tree {
    */
   productions: Production[];
   /**
-   * 通用维度登记表（OKR.md 顶部的 `# dimensions` 段）。
+   * 通用维度登记表（`DIMENSIONS.md`；老部署是 OKR.md 顶部的 `# dimensions` 段）。
    *
    * 维度是正交坐标轴，不是 OKR 的一条层级。旧 `# Production` 段在内存里
    * 合成一个 `productions` 维度，保证旧文件和旧 UI 继续工作。
@@ -216,9 +216,9 @@ export interface ProductionItem {
 /* ----------------- 通用维度（dimensions）----------------- */
 
 /**
- * 一个维度（`# dimensions` 段里的一个 `##`）。
+ * 一个维度（`DIMENSIONS.md` 里的一个 `# key`；OKR.md 内嵌段里是一个 `##`）。
  *
- * 例：`## productions` → key `productions`，条目 `### P`、`#### P1.1`。
+ * 例：`# productions` → key `productions`，条目 `## P`、`### P1.1`。
  * KR 行末用 `[productions:P:P1.1]` 引用。
  */
 export interface Dimension {
@@ -230,7 +230,7 @@ export interface Dimension {
   order: number;
   /** 层级标签（`> 层级: 产品 / 版本`） */
   levels: string[];
-  /** 顶层条目（`###`） */
+  /** 顶层条目（key 的下一级） */
   items: DimensionItem[];
   /** 来源：新 `# dimensions` 段，或旧 `# Production` 段兼容合成 */
   source: 'okr' | 'legacy';

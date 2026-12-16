@@ -255,7 +255,8 @@ export function parseMarkdown(md: string): Tree {
   let dimensions: Dimension[] = [];
   let productions: Production[] = [];
   if (dimsRange && dimsRange.start < cursor) {
-    dimensions = parseDimensionsSection(lines, dimsRange);
+    // OKR.md 里必须包一层 `# dimensions`，key 在它下面一级
+    dimensions = parseDimensionsSection(lines, dimsRange, dimsRange.depth + 1);
     // 旧 UI / 旧 API 仍读 `productions`：从 `productions` 维度派生一份兼容视图。
     const productDim = dimensions.find(
       (d) => d.key === 'productions' || d.key === 'production'
@@ -280,9 +281,17 @@ export function parseMarkdown(md: string): Tree {
 /**
  * 独立的维度文件（`DIMENSIONS.md`）→ 维度清单。
  *
- * 文件内容就是 `# dimensions` 段的正文：开头有 `# dimensions` / `# 维度`
- * 标题就按它切（到下一个同级标题为止），没有就把整份文件当成段
- * （从第一个 `##` 开始）。
+ * 两种写法都认：
+ *
+ *     # region          ← 首选：一级标题就是 key，文件里不再需要 `# dimensions`
+ *     ## A
+ *
+ *     # dimensions      ← 老写法：包一层 `# dimensions`，key 在它下面一级
+ *     ## region
+ *     ### A
+ *
+ * 没有 `# dimensions` 包裹时，key 就是文件里**最浅的那级标题**
+ * （所以以前直接从 `## region` 开始的写法也照旧能读）。
  *
  * 这份文件**只登记维度**，不参与 OKR 树的解析 —— 因此没有 preamble /
  * round-trip 的负担：它不被写回（当前没有任何维度编辑接口）。
@@ -291,8 +300,21 @@ export function parseDimensionsMarkdown(md: string): Dimension[] {
   const lines = md.split('\n');
   if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
   const heading = findDimensionsHeading(lines);
-  const range: SectionRange = heading ?? { start: 0, end: lines.length, depth: 0 };
-  return parseDimensionsSection(lines, range);
+  if (heading) {
+    return parseDimensionsSection(lines, heading, heading.depth + 1);
+  }
+  const range: SectionRange = { start: 0, end: lines.length, depth: 0 };
+  return parseDimensionsSection(lines, range, shallowestHeadingDepth(lines));
+}
+
+/** 文件里最浅的一级标题深度（没有标题时退回 2，兼容老的 `## key` 写法） */
+function shallowestHeadingDepth(lines: readonly string[]): number {
+  let min = Infinity;
+  for (const line of lines) {
+    const m = line.match(HEADER_RE);
+    if (m) min = Math.min(min, m[1].length);
+  }
+  return Number.isFinite(min) ? min : 2;
 }
 
 /**
@@ -468,18 +490,22 @@ function parseDimensionMeta(line: string): { key: string; value: string } | null
 }
 
 /**
- * `# dimensions` 段 → 维度清单。
+ * 维度段 → 维度清单。
  *
- * 层级：
- *   `## productions`  维度
- *   `### P`           顶层条目
- *   `#### P1.1`       版本/子项（可继续更深）
+ * 层级（以 `keyDepth` = 维度 key 所在的那一级为基准）：
+ *   `# productions`   维度（`keyDepth`）
+ *   `## P`            顶层条目（keyDepth + 1）
+ *   `### P1.1`        版本/子项（keyDepth + 2，可继续更深）
+ *
+ * OKR.md 里 key 在 `# dimensions` 下面一级；独立文件里 key 通常就是 `#`。
+ * 比 `keyDepth` 更浅的标题（包裹用的 `# dimensions` 本身）跳过。
  *
  * 条目下的 bullet 语义与旧产品段一致：顶格 = 段名，缩进 = 条目。
  */
 function parseDimensionsSection(
   lines: readonly string[],
-  range: SectionRange
+  range: SectionRange,
+  keyDepth: number
 ): Dimension[] {
   const dims: Dimension[] = [];
   let dim: Dimension | null = null;
@@ -523,8 +549,8 @@ function parseDimensionsSection(
       const title = stripDeleted(rawTitle);
       metaOpen = true;
 
-      if (depth <= 1) continue; // `# dimensions` 本身
-      if (depth === 2) {
+      if (depth < keyDepth) continue; // 包裹用的 `# dimensions` 本身
+      if (depth === keyDepth) {
         dim = {
           key: title,
           name: title,
@@ -542,7 +568,7 @@ function parseDimensionsSection(
       }
       if (!dim) continue;
 
-      // depth >= 3：条目。弹出同级/更深层的条目，剩下的栈顶就是父条目。
+      // 比 key 更深：条目。弹出同级/更深层的条目，剩下的栈顶就是父条目。
       while (
         itemStack.length > 0 &&
         itemStack[itemStack.length - 1].depth >= depth

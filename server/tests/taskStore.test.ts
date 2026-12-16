@@ -320,7 +320,7 @@ describe('维度（通用，不只产品）', () => {
 
   it('未登记的维度 / 条目拒绝写入', () => {
     store.applySync([issue(5)], ctx);
-    expect(() => store.patch(5, { dimensions: { nope: ['x'] } }, ctx)).toThrow(/没在 OKR\.md 的 # dimensions 段里登记/);
+    expect(() => store.patch(5, { dimensions: { nope: ['x'] } }, ctx)).toThrow(/没在维度登记表/);
     expect(() => store.patch(5, { dimensions: { productions: ['P9.9'] } }, ctx)).toThrow(/P9\.9/);
   });
 

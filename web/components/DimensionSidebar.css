@@ -221,6 +221,11 @@
   color: var(--text);
 }
 
+/* 收起态也列出子条目：层级靠缩进分（padding-left 由行内 style 按深度给） */
+.pr-rail-btn.is-nested .pr-rail-name {
+  font-weight: 500;
+}
+
 /* 下线机型（~~P1.2~~）：灰色表达"这档不在了"，不画删除线 */
 .pr-version-title.is-deleted,
 .pr-rail-btn.is-version .pr-rail-name.is-deleted,
@@ -228,9 +233,9 @@
   color: var(--text-dim);
 }
 
-/* ---------- 多维度：维度分组标题 ---------- */
+/* ---------- 维度分组标题 ---------- */
 
-/* 只有一个维度时不渲染标题，侧栏保持原来的扁平观感。
+/* 维度标题始终显示（哪怕只有一个维度）。
    多个维度之间画一条隔离线：一眼看出哪些条目属于同一个维度。 */
 .pr-dimension + .pr-dimension {
   margin-top: 10px;
@@ -334,6 +339,13 @@
   font-size: var(--fs-xs);
   color: var(--text-dim);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* 顶层条目的段（目标 / 职责 …）：往右缩一级。
+   段 summary 的水平 padding 是 0，所以这里的 20px 让三角落在 25px 处
+   （正好是条目名的左缘），段名在 35px，条目正文在 43px。 */
+.pr-item-sections {
+  padding-left: 20px;
 }
 
 /* ---------- 版本 ---------- */

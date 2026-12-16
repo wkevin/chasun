@@ -246,6 +246,29 @@ describe('独立 DIMENSIONS.md', () => {
     expect(dims.map((d) => d.key)).toEqual(['region', 'team']);
   });
 
+  it('一级标题直接就是 key（不再需要 # dimensions 包裹）', () => {
+    const dims = parseDimensionsMarkdown(`# region
+> 名称: 区域
+
+## A
+> 名称: 东区
+
+### A1
+- 任务
+  - 站点上线 #3
+
+# team
+## dev
+`);
+    expect(dims.map((d) => d.key)).toEqual(['region', 'team']);
+    expect(dims[0].name).toBe('区域');
+    expect(dims[0].items[0].code).toBe('A');
+    expect(dims[0].items[0].name).toBe('东区');
+    expect(dims[0].items[0].children[0].pathKey).toBe('A:A1');
+    expect(dims[0].items[0].children[0].sections[0].items[0].linkRaw).toBe(' #3');
+    expect(dims[1].items[0].code).toBe('dev');
+  });
+
   it('setTreeDimensions 同步旧 productions 兼容视图', () => {
     const tree = parseMarkdown('# O1 目标\n\n1. 一条 KR\n');
     const dims = parseDimensionsMarkdown(`## productions\n### P\n#### P1.1\n`);

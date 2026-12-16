@@ -882,7 +882,7 @@ export class TaskStore {
       }
       if (unknown.length > 0) {
         throw new TaskValidationError(
-          `维度条目没在 OKR.md 的 # dimensions 段里登记：${unknown.join('、')}`
+          `维度条目没在维度登记表（DIMENSIONS.md / OKR.md 的 # dimensions 段）里登记：${unknown.join('、')}`
         );
       }
       dimensions = next;

@@ -34,10 +34,10 @@ const OKR_WITH_DIMS = `# dimensions
 1. 一条 KR
 `;
 
-const DIMENSIONS_FILE = `# dimensions
+// 独立文件的一级标题就是 key（不再需要 `# dimensions` 包裹）
+const DIMENSIONS_FILE = `# region
 
-## region
-### A
+## A
 `;
 
 beforeAll(async () => {

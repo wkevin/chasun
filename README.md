@@ -87,7 +87,7 @@ systemd 单元、nginx 反代、子路径挂载（`/chasun/`）、Gitea OAuth �
 | [doc/configuration.md](./doc/configuration.md) | 环境变量全表、构建期变量、只读模式 |
 | [doc/deployment.md](./doc/deployment.md) | systemd、nginx 反代、子路径挂载、Gitea OAuth 登录 |
 | [doc/development.md](./doc/development.md) | 源码开发、生产构建、本地 tarball 试装、测试入口 |
-| [doc/format.md](./doc/format.md) | OKR.md 新老两套格式、字节级写回规则、`# dimensions` 段完整写法 |
+| [doc/format.md](./doc/format.md) | OKR.md 新老两套格式、字节级写回规则、`DIMENSIONS.md` / `# dimensions` 段完整写法 |
 | [doc/architecture.md](./doc/architecture.md) | 目录结构、关键不变量、配色规范、API 速览、测试 |
 | [doc/design.md](./doc/design.md) | 设计决策：刷新机制、KR 行数预算、分享链接、搜索、任务表性能 |
 | [doc/shortcuts.md](./doc/shortcuts.md) | 画布 / 任务表全部键盘快捷键 |
