@@ -398,7 +398,7 @@ function DimensionCell({
 }
 
 /**
- * 置顶开关：详情顶上的一个小按钮（在详情里，不占表格列）。
+ * 置顶开关：详情底部的一个小按钮（在详情里，不占表格列）。
  *
  * 置顶是**本浏览器的个人偏好**（`localStorage`），不是任务数据：
  * 不写服务器，所以别人看不到、也不受影响；服务器只读时照样能切。
@@ -472,11 +472,6 @@ function TaskDetail({
 
   return (
     <div className="task-detail">
-      {/* 详情里的操作条：置顶开关不占表格列，摆在两张卡片上面（跨满两栏） */}
-      <div className="task-detail-bar">
-        <PinToggle pinned={pinned} onToggle={onTogglePin} />
-      </div>
-
       <TaskComments task={task} focusToken={focusToken} />
 
       <section className="task-card task-detail-main">
@@ -504,6 +499,11 @@ function TaskDetail({
           )}
         </div>
       </section>
+
+      {/* 详情里的操作条：置顶开关不占表格列，摆在两张卡片下面（跨满两栏） */}
+      <div className="task-detail-bar">
+        <PinToggle pinned={pinned} onToggle={onTogglePin} />
+      </div>
     </div>
   );
 }
