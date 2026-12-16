@@ -236,7 +236,7 @@ function start(args) {
     }
   }
   if (!dotenv.has('MD_PATH') && !process.env.MD_PATH && !existsSync(path.join(cwd, 'OKR.md'))) {
-    warn('当前目录没有 OKR.md；画布会是空态（可以先 cp 模板里的 OKR.md）');
+    warn('当前目录没有 OKR.md；站点将只显示任务表（需要画布时可 cp 模板里的 OKR.md）');
   }
 
   const child = spawn(process.execPath, [tsxCli, entry], { stdio: 'inherit', env });

@@ -361,6 +361,14 @@ export interface Capabilities {
    */
   canEdit: boolean;
   /**
+   * 这一屏有没有 OKR 可看（运行期判定）。
+   *
+   * false = 只显示任务表：来源是 `OKR_ENABLE=0`，或者数据根里根本没有 OKR.md。
+   * 此时前端藏掉「OKR | Task」切换、画布和维度栏，直接落在任务表。
+   * 老服务器不下发这个字段：按 true 处理（老行为）。
+   */
+  okrEnabled: boolean;
+  /**
    * Gitea 站点信息（网页根 / 仓库 / 组织），由后端在运行期给。
    * 没配 = null：前端把「点开 issue」这类链接降级成纯文本。
    */

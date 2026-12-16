@@ -28,7 +28,8 @@
 | `HOST` | 空（所有网卡） | 监听地址。**放 nginx 后面时设成 `127.0.0.1`**，别让接口直接暴露（这服务没有鉴权） |
 | `PORT` | `3001` | Express 监听端口 |
 | `READONLY` | 空 | 设成 `1`/`true`/`yes`/`on` 进入只读模式，见下 |
-| `DATA_DIR` | 空 | 数据根。设了它，`OKR.md` / `data/tasks.db` / `data/sessions.db` 的默认位置全落在这底下（部署时推荐）。单项仍可用 `MD_PATH` 等覆盖 |
+| `OKR_ENABLE` | 开 | `0`/`false`/`off` = 关闭 OKR 视图：只显示任务表，左上角「OKR \| Task」切换和任务表的「OKR」列隐藏。**没有 OKR.md 时效果相同**，不用特意配 |
+| `DATA_DIR` | 空 | 数据根。设了它，`OKR.md` / `DIMENSIONS.md` / `data/tasks.db` / `data/sessions.db` 的默认位置全落在这底下（部署时推荐）。单项仍可用 `MD_PATH` 等覆盖 |
 | `APP_NAME` | 数据根 `package.json` 的 `name`，再没有就是「逐日」 | 顶栏品牌位、浏览器标题显示的系统名。独立分发（`npx chasun init` 建出来的项目）默认自动取项目 package.json 的名字；名字写成中文也行（如 `"name": "逐日研发管理"`），配了 `APP_NAME` 就压过它 |
 | `GITEA_OAUTH_CLIENT_ID` | 空 | Gitea OAuth2 应用的 client id（**公开客户端**不用 secret）。不配 = 不能登录 / 不能以本人身份写评论，其余功能照常 |
 | `PUBLIC_URL` | `http://localhost:<PORT>/` | 浏览器看到的完整地址（挂在子路径 / 反代后面时填）。回调地址默认 = 它 + `api/auth/callback`，必须跟 Gitea 应用里登记的**逐字一致** |
@@ -39,7 +40,8 @@
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `MD_PATH` | 数据根的 `OKR.md` | 数据源文件。**可选**：没有它画布是空态，任务表照常 |
+| `MD_PATH` | 数据根的 `OKR.md` | OKR 目标树文件。**可选**：没有它（或 `OKR_ENABLE=0`）时只显示任务表 |
+| `DIMENSIONS_MD` | `OKR.md` 旁边的 `DIMENSIONS.md` | 维度登记表（产品 / 团队 / 区域……）独立文件。**不存在时退回读取 OKR.md 里的 `# dimensions` 段**；两处都有时以本文件为准。详见 [format.md](./format.md) |
 | `US_CSV` | 数据根的 `UserStory.csv` | 用户故事清单（用户故事系统导出）。**每天都在变**，不进构建产物，前端运行时去取。**可选**，缺失时关联降级为空（页面也不提示） |
 | `BACKUP_DIR` | `backups/` | 自动备份目录，保留最近 50 份 |
 | `TASK_DB` | 数据根的 `data/tasks.db` | 任务表（SQLite）。部署时指到数据目录里，见根目录 `DEPLOY.md`。**需要 Node ≥ 22.13** |
@@ -67,7 +69,9 @@
 | `DIST_WEB` | `dist/web` | 前端产物目录（自建部署时用；一般不用动） |
 | `CHASUN_BASE` | `/` | 挂载路径。挂到子路径用 `CHASUN_BASE=/chasun/`（要带结尾斜杠）。**运行期生效**：服务端把 app 挂到前缀下，并把前缀注入 `index.html`，同一份产物换路径不用重新构建。详见 [deployment.md](./deployment.md) |
 
-启动时如果 `MD_PATH` 不存在，画布显示空树（不会拒绝启动）；**写之前总会先把当前文件留一份快照**，
+`MD_PATH` 不存在时不会拒绝启动：`/api/tree` 返回空树，前端直接落在任务表
+（等同于 `OKR_ENABLE=0`）。文件是否存在**每次请求现看**，服务运行期间补上
+OKR.md，刷新页面即可看到画布。**写之前总会先把当前文件留一份快照**，
 所以删错了可以随时回滚。
 
 ## 构建期变量（`vite build` 时给）

@@ -323,15 +323,21 @@ export function Shortcuts({
  */
 function shortcutGroups(
   canEdit: boolean,
-  view: AppView
+  view: AppView,
+  okrEnabled: boolean
 ): { group: string; items: [string, string][] }[] {
-  // 两屏都有的那几条
+  // 两屏都有的那几条。OKR 被关掉时没有另一屏可切，g o / g t 都不列。
+  const switchItems: [string, string][] = okrEnabled
+    ? [
+        ['g o', '切到 OKR（画布）'],
+        ['g t', '切到 Task（任务表）'],
+      ]
+    : [];
   const common: { group: string; items: [string, string][] } = {
     group: '通用',
     items: [
       ['h ?', '显示 / 隐藏这张表'],
-      ['g o', '切到 OKR（画布）'],
-      ['g t', '切到 Task（任务表）'],
+      ...switchItems,
       ['g r', '提需求（Gitea 上开新 issue）'],
       ['g b', '提 Bug（Gitea 上开新 issue）'],
     ],
@@ -353,7 +359,8 @@ function shortcutGroups(
           ['c', 'c(omment) 写评论'],
           ['d', 'd(etail) 开 / 收详情'],
           ['v', '同右（issue）'],
-          ['r', '同右（okr）'],
+          // OKR 被关掉时没有 OKR 可跳，o / r 不列
+          ...(okrEnabled ? ([['r', '同右（okr）']] as [string, string][]) : []),
           ['s', 's(tatus) 修改状态，esc 取消'],
           ['t', 't(op) 置顶 / 取消置顶（只影响你自己）'],
           ['Shift+Esc', '清空搜索词和所有列筛选（搜索框里也能按）'],
@@ -365,7 +372,7 @@ function shortcutGroups(
           ['j k ↑↓', '上下选择'],
           ['Enter', '同左（detail）'],
           ['i', 'i(ssue) 打开工单'],
-          ['o', 'o(kr) 打开OKR，b 返回'],
+          ...(okrEnabled ? ([['o', 'o(kr) 打开OKR，b 返回']] as [string, string][]) : []),
           ['p', 'p(riority) 修改优先级，esc 取消'],
           ['Space', '翻详情正文（Shift+Space 往回；正文有滚动条时）'],
           ['/', '聚焦搜索框（词已在就接着改）'],
@@ -444,9 +451,12 @@ function shortcutGroups(
 export function ShortcutHelp() {
   const helpOpen = useUiStore((s) => s.helpOpen);
   const view = useUiStore((s) => s.view);
+  const okrEnabled = useTreeStore((s) => s.okrEnabled);
   const canEdit = useCanEdit();
   if (!helpOpen) return null;
-  const groups = shortcutGroups(canEdit, view);
+  // OKR 关掉时实际渲染的是任务表（App 会强制切过去），说明也按任务表列
+  const shownView: AppView = okrEnabled ? view : 'tasks';
+  const groups = shortcutGroups(canEdit, shownView, okrEnabled);
   return createPortal(
     <div
       className="modal-mask"
@@ -494,7 +504,7 @@ export function ShortcutHelp() {
 
         {/* 双击不是"键"，不占键位那一列；放在脚注里说 */}
         <footer className="modal-foot">
-          {view === 'tasks' ? (
+          {shownView === 'tasks' ? (
             <>
               <span>点标题也能就地展开详情；点行里的下拉改字段。</span>
               <span>

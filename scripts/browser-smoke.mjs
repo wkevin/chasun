@@ -48,8 +48,13 @@ const APP_URL = `http://localhost:${PORT}/`;
 
 const SANDBOX = mkdtempSync(path.join(tmpdir(), 'okr-smoke-'));
 const MD_PATH = path.join(SANDBOX, 'OKR.md');
-const { copyFileSync } = await import('node:fs');
+const { copyFileSync, existsSync } = await import('node:fs');
 copyFileSync(path.join(DATA_ROOT, 'OKR.md'), MD_PATH);
+// 维度登记表如果已独立成 DIMENSIONS.md，也一起搬进沙箱（默认就在 OKR.md 旁边）
+const DIMENSIONS_SRC = path.join(DATA_ROOT, 'DIMENSIONS.md');
+if (existsSync(DIMENSIONS_SRC)) {
+  copyFileSync(DIMENSIONS_SRC, path.join(SANDBOX, 'DIMENSIONS.md'));
+}
 /**
  * 往沙箱那份 OKR.md 里塞两样东西：
  *   1. 一个 `#1`：这条 KR 因此关联上一个 Gitea issue，

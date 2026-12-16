@@ -19,6 +19,7 @@ const onListening = () => {
     `[okr-md] listening on http://${config.host ?? '0.0.0.0'}:${config.port}`
   );
   console.log(`[okr-md] md path: ${config.mdPath}`);
+  console.log(`[okr-md] dimensions path: ${config.dimensionsPath}`);
   console.log(`[okr-md] task db: ${config.taskDbPath}`);
   console.log(`[okr-md] base path: ${config.base}`);
   if (!hasUi) {

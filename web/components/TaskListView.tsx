@@ -141,6 +141,8 @@ export function TaskListView() {
   const patch = useTaskStore((s) => s.patch);
 
   const tree = useTreeStore((s) => s.tree);
+  /** 服务器没开 OKR 视图时，「OKR」列没有意义（引用来自那棵树）—— 整列不画 */
+  const okrEnabled = useTreeStore((s) => s.okrEnabled);
   const serverReadOnly = useTreeStore((s) => s.serverReadOnly);
   const pushToast = useTreeStore((s) => s.pushToast);
   const setView = useUiStore((s) => s.setView);
@@ -232,6 +234,16 @@ export function TaskListView() {
     }
   }, [tree, dimensions]);
 
+  /**
+   * OKR 列被藏起来时，别让表格还按一个看不见的列排序 ——
+   * 否则行序变了，人却找不到是哪一列在起作用。
+   */
+  useEffect(() => {
+    if (okrEnabled) return;
+    const ui = useUiStore.getState();
+    if (ui.taskSort.key === 'okr') ui.setTaskSort(TASK_SORT_DEFAULT);
+  }, [okrEnabled]);
+
   // 选中的那条被筛掉 / 换排序之后不在了：清掉选中，别让 j/k 从一个看不见的
   // 位置开始数（下一次按键会落到第一条 / 最后一条）。
   // 读的是 store 里的最新值（这里不订阅，所以不会因为选中变化而重渲染）。
@@ -271,6 +283,11 @@ export function TaskListView() {
    */
   const jumpToCard = useCallback(
     (ref: TaskOkrRef) => {
+      // OKR 视图被关掉时（没有 OKR.md / OKR_ENABLE=0）不离开任务表
+      if (!useTreeStore.getState().okrEnabled) {
+        pushToast('info', '这台服务器没有启用 OKR 视图');
+        return;
+      }
       const node = ref.nodeId ? useTreeStore.getState().tree?.nodes[ref.nodeId] : undefined;
       if (!node) {
         pushToast('info', `「${ref.label}」已经不在画布上了`);
@@ -711,7 +728,9 @@ export function TaskListView() {
                 {/* 标题列不排序：找活儿看的是编号 / 更新时间 / 优先级，
                     按标题的字典序排没有意义。列宽/内边距跟可排序的列头对齐。 */}
                 <th className="col-title task-th-static">标题</th>
-                <SortTh label="OKR" sortKey="okr" sort={sort} onSort={toggleSort} className="col-okr" />
+                {okrEnabled && (
+                  <SortTh label="OKR" sortKey="okr" sort={sort} onSort={toggleSort} className="col-okr" />
+                )}
                 <SortTh label="类型" sortKey="labels" sort={sort} onSort={toggleSort} className="col-labels" />
                 <SortTh label="状态" sortKey="status" sort={sort} onSort={toggleSort} className="col-status" />
                 <SortTh label="创建人" sortKey="author" sort={sort} onSort={toggleSort} className="col-author" />
@@ -742,6 +761,7 @@ export function TaskListView() {
                   editable={canEdit}
                   pinned={pinnedSet.has(task.number)}
                   dimensions={dimensions}
+                  showOkr={okrEnabled}
                   onPatch={patchTask}
                   onJump={jumpToCard}
                   onSelect={onSelect}

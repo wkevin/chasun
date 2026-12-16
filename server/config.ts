@@ -294,6 +294,21 @@ function resolveAppName(): string {
   return DEFAULT_APP_NAME;
 }
 
+/**
+ * OKR 视图总开关：`OKR_ENABLE=0` 时只显示任务表。
+ *
+ * 不配 = 开（老部署行为不变）。认 `1/true/yes/on` 为开，其余非空值都算关 ——
+ * 写成 `false` / `off` / `0` 都是同一个意思。
+ *
+ * **文件不存在也算关**：那一层判断在 `app.ts`（每次请求现看 `OKR.md` 在不在，
+ * 不必为了加一个文件重启服务）。这里只负责显式配置。
+ */
+function okrFlag(raw: string | undefined): boolean {
+  const s = raw?.trim();
+  if (!s) return true;
+  return /^(1|true|yes|on)$/i.test(s);
+}
+
 /** chasun 引擎自己的版本（APP_ROOT/package.json）；读不到给空串，页脚就不挂版本段 */
 function resolveEngineVersion(): string {
   try {
@@ -305,6 +320,9 @@ function resolveEngineVersion(): string {
     return '';
   }
 }
+
+/** OKR.md 数据源路径。独立维度文件默认就放在它旁边。 */
+const mdPath = process.env.MD_PATH ?? path.join(DATA_ROOT, 'OKR.md');
 
 export const config = {
   /** Express 端口 */
@@ -326,7 +344,26 @@ export const config = {
   /** chasun 引擎版本（页脚版权行的「由谁驱动」） */
   engineVersion: resolveEngineVersion(),
   /** OKR.md 数据源路径 */
-  mdPath: process.env.MD_PATH ?? path.join(DATA_ROOT, 'OKR.md'),
+  mdPath,
+  /**
+   * 维度登记表文件（`DIMENSIONS.md`）。
+   *
+   * 维度**不是 OKR 的一条层级**，没必要挤在 OKR.md 的 preamble 里：独立成一份
+   * 文件，OKR.md 就只剩目标树本身。默认放在 OKR.md 旁边（`MD_PATH` 的同一个
+   * 目录）；设 `DIMENSIONS_MD` 可以指到别处。
+   *
+   * **文件不存在时退回 OKR.md 里的 `# dimensions` 段**（老部署照旧能读）。
+   * 两处都有时以这份文件为准。
+   */
+  dimensionsPath:
+    process.env.DIMENSIONS_MD ?? path.join(path.dirname(mdPath), 'DIMENSIONS.md'),
+  /**
+   * OKR 视图总开关（`OKR_ENABLE=0` = 只显示任务表）。
+   *
+   * 显式关掉时前端连「OKR | Task」切换都不出现；`OKR.md` 不存在时同样是关，
+   * 那个判断在运行期做（见 `app.ts` 的 `okrAvailable`），这里只管配置。
+   */
+  okrEnabled: okrFlag(process.env.OKR_ENABLE),
   /**
    * 用户故事导出（用户故事系统 CSV）。
    *

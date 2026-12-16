@@ -59,8 +59,10 @@ export function Toolbar() {
   const helpOpen = useUiStore((s) => s.helpOpen);
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
+  /** 没有 OKR 可看时（`OKR_ENABLE=0` / 没有 OKR.md）整个 OKR 屏不存在 */
+  const okrEnabled = useTreeStore((s) => s.okrEnabled);
   /** 当前是不是 OKR 屏。两屏共用同一条 banner，第二行各放各的东西 */
-  const onCanvas = view === 'canvas';
+  const onCanvas = okrEnabled && view === 'canvas';
 
   // 任务屏第一行的统计（当前显示 / 总数、最后同步什么时候）
   const tasks = useTaskStore((s) => s.tasks);
@@ -114,23 +116,29 @@ export function Toolbar() {
           {/*
             OKR / 任务表：同一个东西的两种看法（树 vs 表），所以是分段开关，
             不是两个并排的按钮。任务表要整宽，它和 OKR 二选一。
+
+            **没有 OKR 可看时整个开关藏掉**（`OKR_ENABLE=0` / 没有 OKR.md）：
+            只剩任务表一屏，摆一个二选一的开关只会让人点进空画布。
           */}
-          <div className="view-switch" role="group" aria-label="切换视图">
-            <button
-              className={onCanvas ? 'is-active' : ''}
-              aria-pressed={onCanvas}
-              onClick={() => setView('canvas')}
-            >
-              OKR
-            </button>
-            <button
-              className={!onCanvas ? 'is-active' : ''}
-              aria-pressed={!onCanvas}
-              onClick={() => setView('tasks')}
-              title="Gitea issue 拉进本地库后的任务表（产品 / 优先级 / 难度 / 状态）"
-            >
-              Task
-            </button>          </div>
+          {okrEnabled && (
+            <div className="view-switch" role="group" aria-label="切换视图">
+              <button
+                className={onCanvas ? 'is-active' : ''}
+                aria-pressed={onCanvas}
+                onClick={() => setView('canvas')}
+              >
+                OKR
+              </button>
+              <button
+                className={!onCanvas ? 'is-active' : ''}
+                aria-pressed={!onCanvas}
+                onClick={() => setView('tasks')}
+                title="Gitea issue 拉进本地库后的任务表（产品 / 优先级 / 难度 / 状态）"
+              >
+                Task
+              </button>
+            </div>
+          )}
           {onCanvas ? (
             <span className="toolbar-stat">
               {nodeCount} 个目标 · {krCount} 条 KR

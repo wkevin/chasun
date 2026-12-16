@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { parseMarkdown } from '../domain/parser.ts';
+import { parseMarkdown, parseDimensionsMarkdown, setTreeDimensions } from '../domain/parser.ts';
 import { serializeTree } from '../domain/serializer.ts';
 import {
   parseDimensionRefs,
@@ -214,5 +214,52 @@ describe('维度标记语法', () => {
     });
     // 尾巴后面再跟标点就不认（与 `[P]。` 的既有规则一致）
     expect(splitLinkTail('完成 —— @我 [productions:P]。').linkRaw).toBe('');
+  });
+});
+
+describe('独立 DIMENSIONS.md', () => {
+  const FILE = `# dimensions
+
+## region
+> 名称: 区域
+
+### A
+#### A1
+- 任务
+  - 站点上线 #3
+
+## team
+### dev
+`;
+
+  it('整份文件就是一个维度段', () => {
+    const dims = parseDimensionsMarkdown(FILE);
+    expect(dims.map((d) => d.key)).toEqual(['region', 'team']);
+    expect(dims[0].name).toBe('区域');
+    expect(dims[0].items[0].children[0].pathKey).toBe('A:A1');
+    expect(dims[0].items[0].children[0].sections[0].items[0].linkRaw).toBe(' #3');
+  });
+
+  it('没有 # dimensions 标题、直接从 ## 开始也认', () => {
+    const noHeading = FILE.replace(/^# dimensions\n\n/, '');
+    const dims = parseDimensionsMarkdown(noHeading);
+    expect(dims.map((d) => d.key)).toEqual(['region', 'team']);
+  });
+
+  it('setTreeDimensions 同步旧 productions 兼容视图', () => {
+    const tree = parseMarkdown('# O1 目标\n\n1. 一条 KR\n');
+    const dims = parseDimensionsMarkdown(`## productions\n### P\n#### P1.1\n`);
+    setTreeDimensions(tree, dims);
+    expect(tree.dimensions[0].key).toBe('productions');
+    expect(tree.productions.map((p) => p.code)).toEqual(['P']);
+    expect(tree.productions[0].versions.map((v) => v.code)).toEqual(['P1.1']);
+  });
+
+  it('独立文件里没有 productions 时，兼容视图清空', () => {
+    const tree = parseMarkdown(`# Production\n\n## OLD\n\n---\n\n# O1 目标\n`);
+    expect(tree.productions).toHaveLength(1);
+    setTreeDimensions(tree, parseDimensionsMarkdown(`## teams\n### dev\n`));
+    expect(tree.productions).toEqual([]);
+    expect(tree.dimensions.map((d) => d.key)).toEqual(['teams']);
   });
 });
