@@ -73,6 +73,7 @@ curl -s http://127.0.0.1:3001/api/capabilities   # {"ok":true,...} 即活着
 | 数据 | 默认位置 | 环境变量 |
 |---|---|---|
 | OKR.md | `canvas/` 的上一级 | `MD_PATH` |
+| DIMENSIONS.md（维度登记） | `OKR.md` 旁边 | `DIMENSIONS_MD` |
 | 任务表（SQLite） | 同上，`data/tasks.db` | `TASK_DB` |
 | 登录会话（SQLite） | 同上，`data/sessions.db` | `SESSION_DB` |
 | 会话签名密钥 | 同上，`data/.session-secret` | `SESSION_SECRET` |

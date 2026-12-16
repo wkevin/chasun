@@ -37,6 +37,12 @@ export function App() {
   const loadError = useTreeStore((s) => s.loadError);
   /** 看的是画布还是任务表（顶栏那个分段开关）。任务表是整页的，跟画布二选一。 */
   const view = useUiStore((s) => s.view);
+  const setView = useUiStore((s) => s.setView);
+  /**
+   * 有没有 OKR 可看（`OKR_ENABLE=0` / 没有 OKR.md）。
+   * 关掉时只显示任务表，「OKR | Task」切换由 Toolbar 藏掉。
+   */
+  const okrEnabled = useTreeStore((s) => s.okrEnabled);
   // 这套部署自己的名字：浏览器标签页标题跟着它走（index.html 里是默认名）
   const appName = useTreeStore((s) => s.appName);
 
@@ -107,6 +113,16 @@ export function App() {
     syncViewUrl(view);
   }, [view]);
 
+  /**
+   * OKR 被关掉时（没有 OKR.md / `OKR_ENABLE=0`）强制留在任务表。
+   *
+   * 直接打开 `/okr`、或上次记住的是画布，都会在这里被规范成 `/task`：
+   * 没有 OKR 可看，就不该停在一个空画布上。
+   */
+  useEffect(() => {
+    if (!okrEnabled && view !== 'tasks') setView('tasks');
+  }, [okrEnabled, view, setView]);
+
   const appliedLink = useRef(false);
   const selectedId = useTreeStore((s) => s.selectedId);
   useEffect(() => {
@@ -116,8 +132,9 @@ export function App() {
     if (firstRun) appliedLink.current = true;
 
     // 第一次：处理链接带来的编号。任务表那一屏没有卡片，`o` 不理
-    // （切回 OKR 时会按选中态重新写）。
-    if (firstRun && view === 'canvas') {
+    // （切回 OKR 时会按选中态重新写）；OKR 被关掉时同理。
+    const onCanvas = okrEnabled && view === 'canvas';
+    if (firstRun && onCanvas) {
       const ref = readCardRef(window.location.search);
       if (ref) {
         const node = findNodeByRef(tree, ref);
@@ -137,9 +154,9 @@ export function App() {
 
     // 之后（以及首次没有链接）：URL 跟着选中态走（取消选中 → 参数删掉）。
     // 任务表那一屏不挂卡片参数 —— 那是 OKR 屏的东西。
-    const node = view === 'canvas' && selectedId ? tree.nodes[selectedId] : null;
+    const node = onCanvas && selectedId ? tree.nodes[selectedId] : null;
     syncUrlToSelection(node?.displayId ?? null);
-  }, [tree, selectedId, view]);
+  }, [tree, selectedId, view, okrEnabled]);
 
   // 快捷键（a 折叠、方向键选中…）在画布那一屏的 Shortcuts 里，
   // 任务表那一屏的在 TaskListView 里；两屏都管的那几条在 GlobalShortcuts。
@@ -151,7 +168,7 @@ export function App() {
       <ShortcutHelp />
       <Toolbar />
       <div className="app-body">
-        {view === 'tasks' ? (
+        {!okrEnabled || view === 'tasks' ? (
           /* 任务表要整宽：侧栏、画布、详情面板都是画布那一屏的东西 */
           <TaskListView />
         ) : (

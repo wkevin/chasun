@@ -18,6 +18,22 @@ export async function readMD(): Promise<string> {
 }
 
 /**
+ * 读独立的维度登记表（`DIMENSIONS.md`）。
+ *
+ * **不存在返回 `null`**（不是错误）：老部署把 `# dimensions` 写在 OKR.md 里，
+ * 调用方据此退回内嵌段。别的读盘错误照常抛出 —— 那说明配置指错了地方，
+ * 不该静悄悄地当成"没有维度"。
+ */
+export async function readDimensionsMD(): Promise<string | null> {
+  try {
+    return await fs.readFile(config.dimensionsPath, 'utf-8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
+/**
  * OKR.md 的出处：路径 + 修改时间。
  *
  * 页面要能说清"你看到的这一版是什么时候的" —— 光有树没有时间，看的人

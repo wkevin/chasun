@@ -23,6 +23,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { useUiStore } from '../store/uiStore.ts';
+import { useTreeStore } from '../store/treeStore.ts';
 import { newIssueUrl } from '../utils/newIssue.ts';
 
 /** 在这些地方打字时不劫持按键 */
@@ -41,6 +42,11 @@ export function GlobalShortcuts() {
       if (e.isComposing) return;
 
       const ui = useUiStore.getState();
+      // OKR 被关掉时（没有 OKR.md / OKR_ENABLE=0）没有画布可去：
+      // g o / Ctrl+O 直接不响应，别把界面切到一个空屏上。
+      const goOkr = () => {
+        if (useTreeStore.getState().okrEnabled) ui.setView('canvas');
+      };
       // 「数据信息」浮层开着时它独占键盘
       if (ui.aboutOpen) return;
 
@@ -67,7 +73,7 @@ export function GlobalShortcuts() {
           case 'o':
             e.preventDefault();
             e.stopPropagation();
-            ui.setView('canvas');
+            goOkr();
             return;
           case 't':
             // Chrome 抢了这个键（新标签页），页面收不到 —— 留着只是以防万一
@@ -95,7 +101,7 @@ export function GlobalShortcuts() {
           if (key === 'o') {
             e.preventDefault();
             e.stopPropagation();
-            ui.setView('canvas');
+            goOkr();
             return;
           }
           if (key === 't') {

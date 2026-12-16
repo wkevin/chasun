@@ -278,6 +278,38 @@ export function parseMarkdown(md: string): Tree {
 }
 
 /**
+ * 独立的维度文件（`DIMENSIONS.md`）→ 维度清单。
+ *
+ * 文件内容就是 `# dimensions` 段的正文：开头有 `# dimensions` / `# 维度`
+ * 标题就按它切（到下一个同级标题为止），没有就把整份文件当成段
+ * （从第一个 `##` 开始）。
+ *
+ * 这份文件**只登记维度**，不参与 OKR 树的解析 —— 因此没有 preamble /
+ * round-trip 的负担：它不被写回（当前没有任何维度编辑接口）。
+ */
+export function parseDimensionsMarkdown(md: string): Dimension[] {
+  const lines = md.split('\n');
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  const heading = findDimensionsHeading(lines);
+  const range: SectionRange = heading ?? { start: 0, end: lines.length, depth: 0 };
+  return parseDimensionsSection(lines, range);
+}
+
+/**
+ * 把一份维度清单装进树，并同步旧 UI / 旧 API 读的 `productions` 兼容视图。
+ *
+ * 原地改 `tree` 并返回它 —— 调用方通常刚 parse 出一棵树，没有别处引用。
+ */
+export function setTreeDimensions(tree: Tree, dimensions: Dimension[]): Tree {
+  tree.dimensions = dimensions;
+  const productDim = dimensions.find(
+    (d) => d.key === 'productions' || d.key === 'production'
+  );
+  tree.productions = productDim ? dimensionToProductions(productDim) : [];
+  return tree;
+}
+
+/**
  * 产品段（`# Production`）→ 产品清单。
  *
  * ## 为什么不用 OKR 树那套解析器

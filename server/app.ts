@@ -6,8 +6,8 @@ import type { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { listBackups, readMD, restoreFromBackup, sourceInfo } from './storage/fileStore.ts';
-import { parseMarkdown } from './domain/parser.ts';
+import { listBackups, restoreFromBackup, sourceInfo } from './storage/fileStore.ts';
+import { readTree } from './domain/document.ts';
 import { LockBusyError } from './domain/lock.ts';
 import { config } from './config.ts';
 import { router as writeRouter } from './routes/index.ts';
@@ -81,18 +81,42 @@ export function createApp(options: AppOptions = {}) {
   });
 
   /**
+   * 这台服务器有没有 OKR 可看：显式 `OKR_ENABLE=0`，或者根本没有 OKR.md。
+   *
+   * **每次现看文件在不在**（不是一个启动时定死的常量）：先起服务、后放
+   * OKR.md 的部署，刷新一下就出来了，不必重启。
+   */
+  const okrAvailable = async (): Promise<boolean> => {
+    if (!config.okrEnabled) return false;
+    try {
+      await fs.access(config.mdPath);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /**
    * GET /api/capabilities — 前端据此决定是否显示编辑入口，
    * 顺带拿到"这份数据是哪一版"（OKR.md 的路径与修改时间），
    * 以及"现在是谁登录的、他在 Gitea 里是什么身份"（`auth`）。
    */
   app.get('/api/capabilities', async (req, res) => {
     const user = req.auth;
+    // 没有 OKR 可看时就没有编辑入口（编辑的都是 OKR.md 里的东西）
+    const okrEnabled = await okrAvailable();
     res.json(
       ok({
         readOnly: config.readOnly,
         // 运行期就能编辑：服务器没开只读就有编辑入口。
         // 生产构建不再把编辑入口烤掉 —— 独立分发的用户装完就是要改 OKR.md 的。
-        canEdit: !config.readOnly,
+        canEdit: !config.readOnly && okrEnabled,
+        /**
+         * 这一屏有没有 OKR 可看。false = 只显示任务表：
+         * 前端藏掉「OKR | Task」切换和画布，直接落到任务表。
+         * 来源：`OKR_ENABLE=0`，或者数据根里根本没有 OKR.md。
+         */
+        okrEnabled,
         // 站点地址在运行期给前端（不再 define 进构建产物）：
         // 换一台 Gitea 不用重新 build。没配 = null，前端把相关链接降级成纯文本。
         gitea:
@@ -122,17 +146,16 @@ export function createApp(options: AppOptions = {}) {
     );
   });
 
-  /** GET /api/tree — 完整树 */
+  /**
+   * GET /api/tree — 完整树（含维度登记表）。
+   *
+   * 没有 OKR.md 不是错误（`readTree` 把它当成空文档）：独立分发的用户可能
+   * 先只用任务表。返回一棵空树，而不是 500 把整页打挂。
+   */
   app.get('/api/tree', async (_req, res) => {
     try {
-      res.json(ok(parseMarkdown(await readMD())));
+      res.json(ok(await readTree()));
     } catch (err) {
-      // 没有 OKR.md 不是错误：独立分发的用户可能先只用任务表。
-      // 返回一棵空树，画布显示空态，而不是 500 把整页打挂。
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-        res.json(ok(parseMarkdown('')));
-        return;
-      }
       res.status(500).json(fail('READ_ERROR', (err as Error).message));
     }
   });
@@ -282,7 +305,7 @@ export function createApp(options: AppOptions = {}) {
   /** GET /api/node/:id — 单节点详情 */
   app.get('/api/node/:id', async (req, res) => {
     try {
-      const node = parseMarkdown(await readMD()).nodes[req.params.id];
+      const node = (await readTree()).nodes[req.params.id];
       if (!node) {
         res.status(404).json(fail('NOT_FOUND', `Node ${req.params.id} not found`));
         return;

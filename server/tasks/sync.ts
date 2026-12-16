@@ -17,8 +17,7 @@
  * 页面顶部会把它说清楚 —— 「没同步上」和「本来就没有」是两回事。
  */
 
-import { readMD } from '../storage/fileStore.ts';
-import { parseMarkdown } from '../domain/parser.ts';
+import { readTree } from '../domain/document.ts';
 import { fetchAllGiteaIssues } from './gitea.ts';
 import type { GiteaIssue } from '../../shared/giteaIssue.ts';
 import type { TaskMeta } from '../../shared/tasks.ts';
@@ -30,7 +29,8 @@ import {
 } from './derive.ts';
 
 export type FetchIssues = () => Promise<{ issues: GiteaIssue[]; errors: string[] }>;
-export type ReadOkr = () => Promise<string>;
+/** 读当前文档：OKR 树 + 维度登记表（维度在独立的 DIMENSIONS.md 里，见 domain/document.ts） */
+export type ReadOkr = typeof readTree;
 
 export interface SyncOutcome {
   /** 这次真的去问 Gitea 了吗 */
@@ -41,12 +41,12 @@ export interface SyncOutcome {
   retryAfterMs?: number;
 }
 
-/** 读当前 OKR.md 并建推导索引；读不到 / 解析失败就退成空索引（不拦同步） */
+/** 读当前文档并建推导索引；读不到 / 解析失败就退成空索引（不拦同步） */
 export async function loadDerivationContext(
-  readOkr: ReadOkr = readMD
+  readOkr: ReadOkr = readTree
 ): Promise<DerivationContext> {
   try {
-    return buildDerivationContext(parseMarkdown(await readOkr()));
+    return buildDerivationContext(await readOkr());
   } catch {
     return EMPTY_CONTEXT;
   }
@@ -71,7 +71,7 @@ export class TaskSyncService {
     private readonly store: TaskStore,
     private readonly ttlSeconds: number,
     private readonly fetchIssues: FetchIssues = fetchAllGiteaIssues,
-    private readonly readOkr: ReadOkr = readMD,
+    private readonly readOkr: ReadOkr = readTree,
     /** 手动同步的最小间隔（秒）：连点按钮 / 脚本刷也不会反复打 Gitea */
     private readonly forceCooldownSeconds = 10
   ) {}

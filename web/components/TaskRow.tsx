@@ -71,7 +71,8 @@ export const SHOW_DIFFICULTY = false;
 export const SHOW_DETAIL = true;
 
 /** 表格的固定列数（# / 标题 / 类型 / OKR / 状态 / 创建人 / 负责人 / [维度×N] / 优先级 / [难度] / 更新）。
- *  维度是**一维一列**，所以真正的列数还要加上 `dimensions.length - 1`。 */
+ *  维度是**一维一列**，所以真正的列数还要加上 `dimensions.length - 1`。
+ *  OKR 列在服务器没开 OKR 视图时不画，详情行的 colSpan 再减 1（见下面 `showOkr`）。 */
 const BASE_COLUMNS = (SHOW_DIFFICULTY ? 10 : 9) + 1;
 
 /* ------------------------- 小零件 ------------------------- */
@@ -578,6 +579,13 @@ export interface TaskRowProps {
   pinned: boolean;
   /** OKR.md `# dimensions` 段里登记的维度（引用稳定） */
   dimensions: readonly Dimension[];
+  /**
+   * 要不要显示「OKR」列。
+   *
+   * 服务器没开 OKR 视图（`OKR_ENABLE=0` / 没有 OKR.md）时这一列没有意义 ——
+   * 引用本身也来自那棵树，干脆整列不画（详情里那几处同理）。
+   */
+  showOkr: boolean;
   /** 改字段（编号 + 改什么） */
   onPatch: (number: number, body: PatchTaskBody) => void;
   /** 跳到关联的 OKR 卡 */
@@ -670,6 +678,7 @@ export const TaskRow = memo(function TaskRow({
   editable,
   pinned,
   dimensions,
+  showOkr,
   onPatch,
   onJump,
   onSelect,
@@ -817,11 +826,13 @@ export const TaskRow = memo(function TaskRow({
             <span className="task-title">{task.title}</span>
           </div>
         </td>
-        <td className="col-okr">
-          {task.okrRefs.length > 0 && (
-            <OkrRefsCell refs={task.okrRefs} onJump={onJump} />
-          )}
-        </td>
+        {showOkr && (
+          <td className="col-okr">
+            {task.okrRefs.length > 0 && (
+              <OkrRefsCell refs={task.okrRefs} onJump={onJump} />
+            )}
+          </td>
+        )}
         <td className="col-labels">
           {task.labels.length > 0 && (
             <div className="task-labels">
@@ -874,7 +885,7 @@ export const TaskRow = memo(function TaskRow({
               详情从「标题」列起头，左边跟任务标题对齐 ——
               写死一个 padding 的话，# 列一宽（三位数）就又错开了 */}
           <td className="task-detail-gutter" />
-          <td colSpan={BASE_COLUMNS + dimensions.length - 2}>
+          <td colSpan={BASE_COLUMNS + dimensions.length - 2 - (showOkr ? 0 : 1)}>
             <TaskDetail
               task={task}
               focusToken={focusToken}

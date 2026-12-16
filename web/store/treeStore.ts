@@ -113,6 +113,14 @@ interface TreeState {
    */
   canEdit: boolean;
   /**
+   * 这一屏有没有 OKR 可看（`capabilities.okrEnabled`）。
+   *
+   * false = 只显示任务表（`OKR_ENABLE=0`，或者服务器上没有 OKR.md）：
+   * 顶栏藏掉「OKR | Task」切换，直接落在任务表。老服务器不下发这个字段，
+   * 按 true 处理 —— 老行为不变。
+   */
+  okrEnabled: boolean;
+  /**
    * Gitea 站点信息（运行期 capabilities 下发）。null = 没配，链接降级成纯文本。
    */
   gitea: GiteaLinks | null;
@@ -330,6 +338,7 @@ export const useTreeStore = create<TreeState>((set, get) => {
 
     serverReadOnly: false,
     canEdit: false,
+    okrEnabled: true,
     gitea: null,
     appName: initialAppName(),
     engineVersion: '',
@@ -365,6 +374,8 @@ export const useTreeStore = create<TreeState>((set, get) => {
           set({
             serverReadOnly: caps.readOnly,
             canEdit: caps.canEdit ?? !caps.readOnly,
+            // 老服务器不带 okr：按「有 OKR」处理，老行为不变
+            okrEnabled: caps.okrEnabled ?? true,
             gitea: caps.gitea ?? null,
             // 老服务器不下发 app：沿用首屏那个名字，不把品牌位闪空
             appName: caps.app?.name || get().appName,
@@ -695,6 +706,14 @@ export const useTreeStore = create<TreeState>((set, get) => {
  */
 export function useCanEdit(): boolean {
   return useTreeStore((s) => s.canEdit);
+}
+
+/**
+ * 这一屏有没有 OKR 可看。false 时只显示任务表（藏掉视图切换与画布）。
+ * 还没拿到 capabilities 时是 true —— 先按老行为画，别让首屏闪成任务表。
+ */
+export function useOkrEnabled(): boolean {
+  return useTreeStore((s) => s.okrEnabled);
 }
 
 export function useSelectedNode(): TreeNode | null {

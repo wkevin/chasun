@@ -12,6 +12,7 @@ import express from 'express';
 import { z } from 'zod';
 import { updateMD, sourceInfo } from '../storage/fileStore.ts';
 import { parseMarkdown } from '../domain/parser.ts';
+import { attachDimensions } from '../domain/document.ts';
 import { serializeTree } from '../domain/serializer.ts';
 import { LockBusyError } from '../domain/lock.ts';
 import {
@@ -131,6 +132,9 @@ async function applyMutation<T>(
     payload = mutate(tree);
     return serializeTree(tree);
   });
+  // 维度登记在独立文件里（DIMENSIONS.md），不参与上面的序列化 ——
+  // 但响应里的树要带上它们，前端拿到就能直接替换本地状态。
+  await attachDimensions(tree);
   return { payload, tree };
 }
 
