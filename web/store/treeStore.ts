@@ -121,6 +121,13 @@ interface TreeState {
    */
   okrEnabled: boolean;
   /**
+   * 评论框要不要取「最新一条评论」做预览（`capabilities.commentPreview`）。
+   *
+   * false = 服务器关掉了（`TASK_COMMENT_PREVIEW=0`）：前端连请求都不发，
+   * 只保留「写评论」。老服务器不下发这个字段，按 true 处理。
+   */
+  commentPreview: boolean;
+  /**
    * Gitea 站点信息（运行期 capabilities 下发）。null = 没配，链接降级成纯文本。
    */
   gitea: GiteaLinks | null;
@@ -339,6 +346,7 @@ export const useTreeStore = create<TreeState>((set, get) => {
     serverReadOnly: false,
     canEdit: false,
     okrEnabled: true,
+    commentPreview: true,
     gitea: null,
     appName: initialAppName(),
     engineVersion: '',
@@ -376,6 +384,8 @@ export const useTreeStore = create<TreeState>((set, get) => {
             canEdit: caps.canEdit ?? !caps.readOnly,
             // 老服务器不带 okr：按「有 OKR」处理，老行为不变
             okrEnabled: caps.okrEnabled ?? true,
+            // 老服务器不带 commentPreview：按「开」处理，老行为不变
+            commentPreview: caps.commentPreview ?? true,
             gitea: caps.gitea ?? null,
             // 老服务器不下发 app：沿用首屏那个名字，不把品牌位闪空
             appName: caps.app?.name || get().appName,

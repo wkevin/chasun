@@ -1022,6 +1022,88 @@
   min-height: 0;
 }
 
+/* 输入框为空、未聚焦时，把「最新」那条评论按 Markdown 画在输入框上；
+   点进来（focus）就让位给真正的 textarea。 */
+.task-comment-input-layer {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.task-comment-preview {
+  position: absolute;
+  inset: 1px;
+  z-index: 1;
+  overflow: hidden;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--surface);
+  pointer-events: none;
+}
+
+/* 内容比输入框长时，底部淡出，看得出来还有下文 */
+.task-comment-preview::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 28px;
+  background: linear-gradient(to bottom, transparent, var(--surface));
+}
+
+.task-comment-preview-head {
+  margin-bottom: 4px;
+  color: var(--text-dim);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  line-height: 1.5;
+  /* 占位符该有的灰度：比正文的次要文字再淡一档 */
+  opacity: 0.55;
+}
+
+/* 跟 placeholder 一样淡一档：这是提示，不是用户已经写进去的内容。
+   opacity 连代码块 / 勾选框 / 引用线一起淡，比只改 color 更接近原生占位符。 */
+.task-comment-preview-body {
+  color: var(--text-dim);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  opacity: 0.55;
+}
+
+/* 没登录时直接铺在卡片里：不再是覆盖层，灰度跟登录后的占位预览保持一致。 */
+.task-comment-preview.is-static {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  pointer-events: auto;
+}
+
+/* 预览里的粗体别用浏览器默认的 700：占位符里 700 太重，600 仍看得出强调。 */
+.task-comment-preview-body strong {
+  font-weight: 600;
+}
+
+/* 预览只是输入框里的提示：标题 / 段落间距比正文卡片里紧凑一点，
+   标题也别比输入文字大，免得抢了卡片标题的层级。 */
+.task-comment-preview-body .task-md .md-heading {
+  margin: 6px 0 2px;
+  font-size: var(--fs-base);
+}
+
+.task-comment-preview-body .md-para,
+.task-comment-preview-body .md-list,
+.task-comment-preview-body .md-code,
+.task-comment-preview-body .md-quote {
+  margin-bottom: 4px;
+}
+
 .task-comment-input {
   display: block;
   flex: 1;

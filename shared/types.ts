@@ -369,6 +369,13 @@ export interface Capabilities {
    */
   okrEnabled: boolean;
   /**
+   * 任务详情的评论框要不要取「最新一条评论」做预览（`TASK_COMMENT_PREVIEW=0` 关）。
+   *
+   * false = 服务器完全不读 Gitea 的评论：接口直接 404，前端也不发那个请求，
+   * 只保留「写评论」。老服务器不下发这个字段：按 true 处理（老行为）。
+   */
+  commentPreview: boolean;
+  /**
    * Gitea 站点信息（网页根 / 仓库 / 组织），由后端在运行期给。
    * 没配 = null：前端把「点开 issue」这类链接降级成纯文本。
    */

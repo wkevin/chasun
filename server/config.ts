@@ -295,15 +295,15 @@ function resolveAppName(): string {
 }
 
 /**
- * OKR 视图总开关：`OKR_ENABLE=0` 时只显示任务表。
+ * 默认开、写 `0` 关的开关（`OKR_ENABLE` / `TASK_COMMENT_PREVIEW` 共用）。
  *
  * 不配 = 开（老部署行为不变）。认 `1/true/yes/on` 为开，其余非空值都算关 ——
  * 写成 `false` / `off` / `0` 都是同一个意思。
  *
- * **文件不存在也算关**：那一层判断在 `app.ts`（每次请求现看 `OKR.md` 在不在，
- * 不必为了加一个文件重启服务）。这里只负责显式配置。
+ * `OKR_ENABLE` 的「文件不存在也算关」那层判断在 `app.ts`（每次请求现看
+ * `OKR.md` 在不在，不必为了加一个文件重启服务）；这里只负责显式配置。
  */
-function okrFlag(raw: string | undefined): boolean {
+function flagDefaultOn(raw: string | undefined): boolean {
   const s = raw?.trim();
   if (!s) return true;
   return /^(1|true|yes|on)$/i.test(s);
@@ -363,7 +363,16 @@ export const config = {
    * 显式关掉时前端连「OKR | Task」切换都不出现；`OKR.md` 不存在时同样是关，
    * 那个判断在运行期做（见 `app.ts` 的 `okrAvailable`），这里只管配置。
    */
-  okrEnabled: okrFlag(process.env.OKR_ENABLE),
+  okrEnabled: flagDefaultOn(process.env.OKR_ENABLE),
+  /**
+   * 任务详情评论框的「最新」预览开关。
+   *
+   * 开（默认）：有评论的任务展开时，会去 Gitea 取那条 issue 的最后一条评论做
+   * 占位（尾部一页、服务端 60 秒缓存，见 tasks/lastCommentCache.ts）。
+   * 关（`TASK_COMMENT_PREVIEW=0`）：**完全不读 Gitea 的评论** —— 接口直接 404，
+   * 前端也不再发请求，只保留「写评论」。取值规则同 `OKR_ENABLE`。
+   */
+  commentPreviewEnabled: flagDefaultOn(process.env.TASK_COMMENT_PREVIEW),
   /**
    * 用户故事导出（用户故事系统 CSV）。
    *

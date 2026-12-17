@@ -112,9 +112,10 @@ export interface TaskOkrRef {
 /**
  * issue 上的一条评论。
  *
- * Gitea 上的事实。chasun 只**追加**，不改不删，也不读列表（详情里不拉评论）；
+ * Gitea 上的事实。chasun 只**追加**，不改不删，也不拉评论列表；
+ * 只为评论框的「最新」预览按需取**最后一条**（尾部一页、带缓存，见 server/tasks/gitea.ts）。
  * 追加时用登录者自己的 Gitea token 写，所以评论在 Gitea 上的作者就是他本人。
- * 这个形状是「刚写进去的那一条」原样回给前端用的。
+ * 这个形状也用于「刚写进去的那一条」原样回给前端。
  */
 export interface IssueComment {
   id: number;

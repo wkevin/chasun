@@ -116,9 +116,10 @@ export async function fetchAllGiteaIssues(
   return { issues: [...byNumber.values()], errors };
 }
 
-/* ------------------------- issue 评论（只写） -------------------------
- * 这里**没有读评论的函数**：详情里不拉评论列表 —— 展开一行就把 Gitea 上那条
- * issue 的全部评论翻一遍，对别人的服务器是白白的压力。要看评论去 Gitea 看。 */
+/* ------------------------- issue 评论 -------------------------
+ * 写：追加一条，用登录者自己的 token。
+ * 读：只为评论框的「最新」预览取**最后一条**，不拉列表 —— 展开一行就把 Gitea 上那条
+ * issue 的全部评论翻一遍，对别人的服务器是白白的压力。要看完整评论去 Gitea 看。 */
 
 /** issue 上的一条评论（Gitea 上的事实）。 */
 export interface GiteaComment {
@@ -202,4 +203,94 @@ export async function postIssueComment(
   const comment = parseComment(await up.json());
   if (!comment) throw new GiteaApiError(502, 'Gitea 的响应里没有评论');
   return comment;
+}
+
+/**
+ * 预览取数时，尾部一次取几条。
+ *
+ * 只要最后一条，但 Gitea 的评论接口按时间**升序**返回、没有倒序参数，所以只能
+ * 定位到最后一页。留 3 条是为了跳过可能出现的空正文系统事件（关闭 / 重开之类），
+ * 同时把响应压到很小。
+ */
+const COMMENT_TAIL = 3;
+
+/** 一条原始评论有没有正文（系统事件常常是空正文） */
+function hasBody(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const body = (raw as { body?: unknown }).body;
+  return typeof body === 'string' && body.trim() !== '';
+}
+
+/** 从一页原始评论里取最后一条有正文的；没有就返回 null */
+function lastCommentWithBody(items: unknown[]): GiteaComment | null {
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (!hasBody(items[i])) continue;
+    const comment = parseComment(items[i]);
+    if (comment) return comment;
+  }
+  return null;
+}
+
+/**
+ * 读 issue 的最后一条评论（**只给评论框的「最新」预览用**）。
+ *
+ * **不是评论列表接口**：只取尾部一页（≤3 条），挑最后一条有正文的。
+ * 登录了就传登录者自己的 token（跟写评论同一套权限）；没登录时路由传服务端
+ * token —— 评论本来就是可读的，预览不该因为没登录就看不到。
+ *
+ * 页号优先用本地同步来的 `knownComments` 直接算：通常**一个请求**就够。
+ * 本地计数落后于 Gitea 时，`X-Total-Count` 会把它校正过来，再补一个请求。
+ * 没有总数头（反代吃掉）就按本地计数取，best-effort —— 不为了一个预览
+ * 去逐页翻评论。
+ */
+export async function fetchLastIssueComment(
+  number: number,
+  accessToken: string,
+  knownComments: number,
+  fetchImpl: FetchLike = fetch
+): Promise<GiteaComment | null> {
+  if (!config.giteaServer || !config.giteaRepo) {
+    throw new GiteaApiError(400, '服务器没配 GITEA_SERVER / GITEA_REPO，不能读评论');
+  }
+  const base = `${config.giteaServer}/repos/${config.giteaRepo}/issues/${number}/comments`;
+  const headers = {
+    Authorization: `token ${accessToken}`,
+    Accept: 'application/json',
+  };
+
+  const fetchPage = async (
+    page: number
+  ): Promise<{ items: unknown[]; total: number | null }> => {
+    const qs = new URLSearchParams({
+      limit: String(COMMENT_TAIL),
+      page: String(page),
+    }).toString();
+    const up = await fetchImpl(`${base}?${qs}`, { headers });
+    if (!up.ok) throw await giteaError(up);
+    const json = (await up.json()) as unknown;
+    const header = up.headers.get('x-total-count');
+    const total = header === null ? NaN : Number(header);
+    return {
+      items: Array.isArray(json) ? json : [],
+      total: Number.isFinite(total) ? total : null,
+    };
+  };
+
+  const guessPage = Math.max(1, Math.ceil(Math.max(0, knownComments) / COMMENT_TAIL));
+  const first = await fetchPage(guessPage);
+  if (first.total === 0) return null;
+  // 没有总数头、本地又记着 0 条：无法定位尾部，不能把第 1 页最早的几条
+  // 当成「最后一条」—— 宁可不显示。
+  if (first.total === null && knownComments <= 0) return null;
+
+  // 有总数就以它为准（本地计数可能落后）；没有就信本地计数
+  const lastPage =
+    first.total === null ? guessPage : Math.max(1, Math.ceil(first.total / COMMENT_TAIL));
+  const tail = lastPage === guessPage ? first : await fetchPage(lastPage);
+
+  const picked = lastCommentWithBody(tail.items);
+  if (picked) return picked;
+  // 这一页全是空的（评论被删 / 全是系统事件）：退一页再找一次
+  if (lastPage > 1) return lastCommentWithBody((await fetchPage(lastPage - 1)).items);
+  return null;
 }

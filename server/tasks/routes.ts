@@ -5,13 +5,17 @@
  *                               缓存过期时同步在后台跑，不让第一个打开页面的人干等；
  *                               `?refresh=1` 无视缓存立即同步（页面上的「同步」按钮走它）
  *   GET   /api/tasks/:number    单条任务（**含正文**）—— 展开详情时取
+ *   GET   /api/tasks/:number/last-comment   这条 issue 的**最后一条**评论
+ *                                       （只给评论框的「最新」预览用；不拉列表）
  *   POST  /api/tasks/sync       强制同步（脚本 / curl 用；只读模式下会被全局闸门 403）
  *   PATCH /api/tasks/:number    改本地字段（优先级 / 难度 / 状态 / 产品 / 备注 / 扩展字段）
  *   POST  /api/tasks/:number/comments   往这条 issue 上写一条评论（**要登录**，
  *                                       用登录者自己的 Gitea token 写，作者就是他本人）
  *
- * 评论**只写不读**：没有 GET 评论的接口。展开一条任务时顺手把 Gitea 上那条 issue
- * 的全部评论翻一遍，对别人的服务器是白白的压力；要看评论去 Gitea 看。
+ * 评论**不拉列表**：没有「列出全部评论」的接口。详情里只为预览取最后一条
+ * （尾部一页、最多 3 条，见 gitea.ts），并且只在本地同步过的编号上去取、同一个
+ * （token, 编号）60 秒内只问一次（见 lastCommentCache.ts）；`TASK_COMMENT_PREVIEW=0`
+ * 可以整体关掉，关掉后这条路径完全不读 Gitea。要看完整评论去 Gitea 看。
  *
  * 为什么「同步」是 GET：服务器只读（`READONLY=1`）时所有 POST/PATCH 都被闸门挡掉，
  * 但「把 Gitea 上最新的状态拉到本地库」这件事不该因此做不了 —— 它是**刷新缓存**，
@@ -26,9 +30,12 @@ import type { TaskSyncService } from './sync.ts';
 import { loadDerivationContext, type ReadOkr } from './sync.ts';
 import {
   GiteaApiError,
+  fetchLastIssueComment,
   postIssueComment,
 } from './gitea.ts';
+import { createLastCommentCache, tokenCacheKey } from './lastCommentCache.ts';
 import { isSameOrigin } from '../auth/index.ts';
+import { config } from '../config.ts';
 import {
   TASK_DIFFICULTIES,
   TASK_PRIORITIES,
@@ -92,6 +99,9 @@ export function createTaskRouter(deps: TaskRouterDeps): express.Router {
 
   const fail = (code: string, message: string) => ({ ok: false, error: { code, message } });
 
+  /** 「最后一条评论」的服务端缓存（每个 app 一份，见 lastCommentCache.ts） */
+  const lastComments = createLastCommentCache();
+
   /** `:number` 不是正整数就回 400，返回 null；是就返回那个数 */
   const parseNumber = (raw: string, res: express.Response): number | null => {
     const n = Number(raw);
@@ -154,6 +164,104 @@ export function createTaskRouter(deps: TaskRouterDeps): express.Router {
       res.json({ ok: true, data: { task } });
     } catch (err) {
       res.status(500).json(fail('TASK_READ_ERROR', (err as Error).message));
+    }
+  });
+
+  /**
+   * 这条 issue 的最后一条评论（**只给评论框的「最新」预览用**）。
+   *
+   * 不是评论列表：只取尾部一页、最多 3 条，挑最后一条有正文的。
+   * **不登录也能读**（评论本来就是可读的）：登录了用登录者自己的 token，跟写评论
+   * 同一套权限；没登录就用服务端的 token。只读模式（`READONLY=1`）下 GET 照常放行。
+   *
+   * 上游是**别人的 Gitea**，所以这里挡四道：
+   *   - 总开关关掉（`TASK_COMMENT_PREVIEW=0`）就直接 404 —— 一个字节都不去 Gitea 取；
+   *   - 本地同步是全量的 —— 表里没有的编号直接 404，不让任意编号都变成一次上游
+   *     请求（还没同步过时不挡：那时本地什么都不知道，交给 Gitea 判定）；
+   *   - 同一个（token, 编号）60 秒内只问一次，并发请求合并（lastCommentCache.ts）；
+   *   - 出错不缓存 —— 401 / 403 / 5xx 之后用户重试还能再问。
+   */
+  router.get('/:number/last-comment', async (req, res) => {
+    const number = parseNumber(req.params.number, res);
+    if (number === null) return;
+
+    // 总开关：关掉时连 token 都不看，保证这条路径完全不碰 Gitea
+    if (!config.commentPreviewEnabled) {
+      res
+        .status(404)
+        .json(
+          fail('COMMENT_PREVIEW_DISABLED', '服务器关掉了评论预览（TASK_COMMENT_PREVIEW=0）')
+        );
+      return;
+    }
+
+    const userToken = deps.getAccessToken?.(req) ?? null;
+    const token = userToken || config.giteaToken;
+    if (!token) {
+      res
+        .status(400)
+        .json(fail('GITEA_NO_TOKEN', '服务器没配 GITEA_TOKEN，读不到评论'));
+      return;
+    }
+
+    let knownComments = 0;
+    let taskExists = false;
+    /** 本地同步过 = 本地这份是全量（含已关闭的）；没同步过就什么都不知道 */
+    let storeKnowsAll = false;
+    try {
+      // 本地同步来的评论数只用来定位尾部页（通常省掉一次探测请求）；
+      // 读不到也不影响：从第 1 页开始，Gitea 的总数头会把页号校正过来。
+      const task = deps.getStore().get(number);
+      knownComments = task?.comments ?? 0;
+      taskExists = task !== null;
+      storeKnowsAll = deps.getSync().hasSynced();
+    } catch {
+      // 库读不了就不在这里挡，交给 Gitea 判定
+    }
+
+    if (storeKnowsAll && !taskExists) {
+      res.status(404).json(fail('TASK_NOT_FOUND', `任务 #${number} 不在本地任务表里`));
+      return;
+    }
+
+    // token 的身份进缓存 key：不同 token 看到的评论可能不同（权限），不能串
+    const cacheKey = `${tokenCacheKey(token)}:${number}`;
+    const cached = lastComments.peek(cacheKey);
+    if (cached !== undefined) {
+      res.json({ ok: true, data: { comment: cached } });
+      return;
+    }
+
+    try {
+      const comment = await lastComments.load(cacheKey, number, () =>
+        fetchLastIssueComment(number, token, knownComments, deps.giteaFetch)
+      );
+      res.json({ ok: true, data: { comment } });
+    } catch (err) {
+      if (err instanceof GiteaApiError) {
+        if (err.status === 401) {
+          // 登录者的 token 过期 → 让他重新登录；服务端 token 被拒 → 是部署配置问题
+          if (userToken) {
+            res
+              .status(401)
+              .json(fail('AUTH_EXPIRED', `Gitea 不认这个登录了，请重新登录（${err.message}）`));
+          } else {
+            res
+              .status(502)
+              .json(fail('GITEA_UPSTREAM', `服务端的 Gitea token 被拒绝（${err.message}）`));
+          }
+          return;
+        }
+        if (err.status === 403) {
+          res.status(403).json(fail('GITEA_FORBIDDEN', `Gitea 不让读：${err.message}`));
+          return;
+        }
+        if (err.status === 404) {
+          res.status(404).json(fail('ISSUE_NOT_FOUND', `Gitea 上没有这条 issue（${err.message}）`));
+          return;
+        }
+      }
+      res.status(502).json(fail('GITEA_UPSTREAM', (err as Error).message));
     }
   });
 
@@ -242,6 +350,8 @@ export function createTaskRouter(deps: TaskRouterDeps): express.Router {
 
     try {
       const comment = await postIssueComment(number, parsed.data.body, token, deps.giteaFetch);
+      // 刚发的这条就是最后一条：预览缓存里这个编号的旧结果全部作废
+      lastComments.forgetNumber(number);
       res.status(201).json({ ok: true, data: { comment } });
     } catch (err) {
       if (err instanceof GiteaApiError) {

@@ -18,7 +18,12 @@ interface MentionInputProps {
   /** ⌘/Ctrl + Enter */
   onSend: () => void;
   placeholder?: string;
+  /** 输入框的无障碍名称（没有 placeholder 时尤其需要） */
+  ariaLabel?: string;
   disabled?: boolean;
+  /** 光标进入 / 离开输入框（评论框据此显示 / 隐藏最新评论预览） */
+  onFocus?: () => void;
+  onBlur?: () => void;
   /**
    * 外部要「把光标放到这里」时把这个数加一（任务表的 `c` 快捷键）。
    * 用计数而不是布尔：连续按 `c` 每次都该重新聚焦，布尔值第二次就不变了。
@@ -31,12 +36,18 @@ export function MentionInput({
   onChange,
   onSend,
   placeholder,
+  ariaLabel,
   disabled,
+  onFocus,
+  onBlur,
   focusToken,
 }: MentionInputProps) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
   const seq = useRef(0);
+  // 程序化 focus（focusToken）也要通知外面；用 ref 避免把它塞进依赖
+  const onFocusRef = useRef(onFocus);
+  onFocusRef.current = onFocus;
 
   const [query, setQuery] = useState<MentionQuery | null>(null);
   const [users, setUsers] = useState<GiteaUser[]>([]);
@@ -83,6 +94,8 @@ export function MentionInput({
     ta.focus();
     const end = ta.value.length;
     ta.setSelectionRange(end, end);
+    // 程序化 focus 不触发 onFocus：预览也得跟着让位（用户已经在这里打字了）
+    onFocusRef.current?.();
   }, [focusToken]);
 
   // 上下键换到看不见的候选时，把下拉滚到它那儿（不然高亮跑出框，滚动条不动）
@@ -164,8 +177,13 @@ export function MentionInput({
         }}
         onSelect={syncQuery}
         onKeyDown={handleKeyDown}
-        onBlur={() => setOpen(false)}
+        onFocus={onFocus}
+        onBlur={() => {
+          setOpen(false);
+          onBlur?.();
+        }}
         placeholder={placeholder}
+        aria-label={ariaLabel}
         disabled={disabled}
       />
 

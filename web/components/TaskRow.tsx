@@ -429,8 +429,10 @@ function PinToggle({ pinned, onToggle }: { pinned: boolean; onToggle: () => void
 /**
  * 展开的一行：左「评论」（登录后可写）、右「正文」（只读），宽屏并排、窄屏上下。
  *
- * 评论（`TaskComments`）：**只写不读** —— 登录后能往对应的 issue 上写，评论列表
- * 不在这儿拉（免得每展开一行就把 Gitea 上那条 issue 的评论翻一遍），要看去 Gitea 看。
+ * 评论（`TaskComments`）：登录后能往对应的 issue 上写；**最后一条**评论会在卡片里
+ * 预览（Markdown 渲染；登录时叠在空输入框上，没登录直接铺在卡片里），按需取尾部
+ * 一页、缓存 30 分钟，但不拉评论列表 —— 完整评论要去 Gitea 看，免得每展开一行就把
+ * 那条 issue 的评论翻一遍。
  *
  * **正文按需取**：列表接口不带正文（上千条 issue 的正文就是几百 KB），展开时
  * 单独取这一条（`GET /api/tasks/:number`），取回来缓存在 store 里。
@@ -471,13 +473,18 @@ function TaskDetail({
     if (body === undefined && !error && !loading) void loadBody(task.number);
   }, [body, error, loading, loadBody, task.number]);
 
+  const created = relTime(task.giteaCreatedAt);
+
   return (
     <div className="task-detail">
       <TaskComments task={task} focusToken={focusToken} />
 
       <section className="task-card task-detail-main">
         <header className="task-card-head">
-          正文
+          <span>
+            正文
+            {created && <span className="task-card-hint">（{created}）</span>}
+          </span>
           <span className="task-card-hint">空格翻页</span>
         </header>
         <div className="task-card-body">

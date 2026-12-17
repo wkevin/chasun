@@ -117,6 +117,11 @@ export function createApp(options: AppOptions = {}) {
          * 来源：`OKR_ENABLE=0`，或者数据根里根本没有 OKR.md。
          */
         okrEnabled,
+        /**
+         * 评论框要不要取「最新一条评论」做预览（`TASK_COMMENT_PREVIEW=0` 关）。
+         * false = 服务器完全不读 Gitea 评论，前端也不发那个请求。
+         */
+        commentPreview: config.commentPreviewEnabled,
         // 站点地址在运行期给前端（不再 define 进构建产物）：
         // 换一台 Gitea 不用重新 build。没配 = null，前端把相关链接降级成纯文本。
         gitea:
@@ -369,7 +374,8 @@ export function createApp(options: AppOptions = {}) {
     createTaskRouter({
       getStore: getTaskStore,
       getSync: getTaskSync,
-      // 评论：写 Gitea 用注入的 fetch（测试里换成假的）；写要用登录者的 token
+      // 评论：读写 Gitea 都用注入的 fetch（测试里换成假的）；
+      // 写评论必须用登录者的 token，读预览时优先用登录者的、没有就回退到服务端 token
       giteaFetch: options.auth?.fetch,
       getAccessToken: auth.accessToken,
     })
