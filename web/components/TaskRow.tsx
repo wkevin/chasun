@@ -51,6 +51,7 @@ import {
   DIFFICULTY_LABEL,
   PRIORITY_LABEL,
   STATUS_LABEL,
+  personTip,
   relTime,
   updatedTip,
 } from '../utils/tasks.ts';
@@ -851,10 +852,26 @@ export const TaskRow = memo(function TaskRow({
           <StatusCell task={task} editable={editable} busy={busy} onPatch={patch} />
         </td>
         <td className="col-person">
-          {task.author || <span className="task-dim">—</span>}
+          {task.author ? (
+            <span className="task-person" title={personTip(task.author, task.authorLogin)}>
+              {task.author}
+            </span>
+          ) : (
+            <span className="task-dim">—</span>
+          )}
         </td>
         <td className="col-person">
-          {task.assignees.join('、')}
+          {task.assignees.map((name, i) => (
+            <span key={`${name}-${i}`}>
+              <span
+                className="task-person"
+                title={personTip(name, task.assigneeLogins?.[i])}
+              >
+                {name}
+              </span>
+              {i < task.assignees.length - 1 && '、'}
+            </span>
+          ))}
         </td>
         {dimensions.map((dim) => (
           <td key={dim.key} className="col-prod">

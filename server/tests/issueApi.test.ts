@@ -68,6 +68,23 @@ describe('Gitea issue 目录', () => {
     expect(withLogin.issues['5'].assignees).toEqual(['abc']);
   });
 
+  it('登录名（账号 id）跟显示名一起留着，和 assignees 同序', () => {
+    const { issues } = parseIssues([
+      {
+        ...one,
+        number: 10,
+        user: { login: 'boss', full_name: '老板' },
+        assignees: [
+          { login: 'abc', full_name: '张三' },
+          { login: 'def', full_name: '' },
+        ],
+      },
+    ]);
+    expect(issues['10'].assignees).toEqual(['张三', 'def']);
+    expect(issues['10'].assigneeLogins).toEqual(['abc', 'def']);
+    expect(issues['10'].authorLogin).toBe('boss');
+  });
+
   it('指派人多个时全都留着，顺序照 Gitea 的；老接口的单数 assignee 也认', () => {
     const many = parseIssues([
       { ...one, number: 6, assignees: [{ login: 'a', full_name: '甲' }, { login: 'b', full_name: '乙' }] },

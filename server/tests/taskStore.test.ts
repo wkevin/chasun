@@ -136,6 +136,31 @@ describe('同步', () => {
     });
   });
 
+  it('登录名（账号 id）也落库：悬停提示和搜索要用', () => {
+    store.applySync(
+      [
+        issue(1, {
+          author: '赵六',
+          authorLogin: 'zhaoliu',
+          assignees: ['张三'],
+          assigneeLogins: ['zhangsan'],
+        }),
+      ],
+      ctx
+    );
+    expect(store.get(1)).toMatchObject({
+      author: '赵六',
+      authorLogin: 'zhaoliu',
+      assignees: ['张三'],
+      assigneeLogins: ['zhangsan'],
+    });
+    // 列表摘要（不带正文）也带着，否则悬停 / 搜索在列表页拿不到
+    expect(store.list()[0]).toMatchObject({
+      authorLogin: 'zhaoliu',
+      assigneeLogins: ['zhangsan'],
+    });
+  });
+
   it('记下来这次同步在 Gitea 上改了什么（updated_at 的 tip 用）', () => {
     const at = '2026-10-26T14:48:29+08:00';
     store.applySync([issue(1, { title: '旧标题', updatedAt: at })], ctx);
@@ -245,7 +270,7 @@ describe('迁移', () => {
 
     store = new TaskStore(join(dir, 'tasks.db'));
     expect(store.get(5)).toMatchObject({ production: [], productionSource: 'none' });
-    expect(store.getMetaValue('schema_version')).toBe('8');
+    expect(store.getMetaValue('schema_version')).toBe('9');
   });
 
   it('v2 的 P0 / XL / 待开始，升到 v3 时并到最接近的一档', () => {
@@ -274,7 +299,7 @@ describe('迁移', () => {
       difficulty: 'L',
       workflowStatus: 'running',
     });
-    expect(store.getMetaValue('schema_version')).toBe('8');
+    expect(store.getMetaValue('schema_version')).toBe('9');
   });
 
   it('v3 的单个负责人，升到 v4 时搬进数组；之后再同步拿到的是全部负责人', () => {
@@ -300,7 +325,7 @@ describe('迁移', () => {
 
     store = new TaskStore(join(dir, 'tasks.db'));
     expect(store.get(5)?.assignees).toEqual(['王五']);
-    expect(store.getMetaValue('schema_version')).toBe('8');
+    expect(store.getMetaValue('schema_version')).toBe('9');
 
     store.applySync([issue(5, { assignees: ['王五', '赵六'] })], ctx);
     expect(store.get(5)?.assignees).toEqual(['王五', '赵六']);
@@ -395,7 +420,7 @@ describe('维度（通用，不只产品）', () => {
     // 重新打开即触发 v7 → v8 迁移
     store = new TaskStore(join(dir, 'tasks.db'));
     expect(store.get(5)?.dimensions).toEqual({ productions: ['P1.3'] });
-    expect(store.getMetaValue('schema_version')).toBe('8');
+    expect(store.getMetaValue('schema_version')).toBe('9');
     // 幂等：再开一次不重复搬
     store.close();
     store = new TaskStore(join(dir, 'tasks.db'));

@@ -16,6 +16,7 @@ import {
   filterTasks,
   matchesTaskFilters,
   dimensionMatches,
+  personTip,
   relTime,
   sortTasks,
   taskFilterOptions,
@@ -173,7 +174,9 @@ describe('搜索', () => {
   const t = task(12, {
     title: '触觉传感器驱动',
     author: '赵六',
+    authorLogin: 'zhaoliu',
     assignees: ['张三'],
+    assigneeLogins: ['zhangsan'],
     labels: ['对齐'],
     dimensions: { productions: ['P:P1.3'] },
     note: '先做接口',
@@ -196,6 +199,26 @@ describe('搜索', () => {
     expect(taskMatches(t, 'P1.3')).toBe(true);
     expect(taskMatches(t, '先做接口')).toBe(true);
     expect(taskMatches(t, '没有这个词')).toBe(false);
+  });
+
+  it('账号 id（登录名）跟显示名同等命中，带不带 @ 都认', () => {
+    expect(taskMatches(t, 'zhangsan')).toBe(true);
+    expect(taskMatches(t, '@zhangsan')).toBe(true);
+    expect(taskMatches(t, 'zhaoliu')).toBe(true);
+    expect(taskMatches(t, '@zhaoliu')).toBe(true);
+    expect(taskMatches(t, 'nobody')).toBe(false);
+  });
+});
+
+describe('人员悬停提示', () => {
+  it('只显示账号 id（@login），不重复显示名', () => {
+    expect(personTip('张三', 'zhangsan')).toBe('@zhangsan');
+    expect(personTip('zhangsan', 'zhangsan')).toBe('@zhangsan');
+  });
+
+  it('没有登录名（老数据 / 已注销）：退回显示名，别给空提示', () => {
+    expect(personTip('张三')).toBe('张三');
+    expect(personTip('张三', '')).toBe('张三');
   });
 });
 

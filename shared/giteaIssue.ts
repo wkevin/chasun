@@ -25,8 +25,17 @@ export interface GiteaIssue {
   labels: string[];
   /** 指派人（全名优先，没有就用登录名）；一条 issue 可以指派给多个人，没指派就是空数组 */
   assignees: string[];
+  /**
+   * 指派人的 Gitea 登录名（账号 id），与 {@link assignees} **同序**。
+   *
+   * 卡面上显示的是全名，登录名只用来做悬停提示和搜索 —— 两者不是一回事：
+   * 全名可能重名、也可能改，登录名才是账号的唯一标识。
+   */
+  assigneeLogins?: string[];
   /** 创建者（全名优先，没有就用登录名） */
   author?: string;
+  /** 创建者的 Gitea 登录名（账号 id） */
+  authorLogin?: string;
   /** 里程碑标题（没设就是 undefined） */
   milestone?: string;
   /**
@@ -64,18 +73,30 @@ export function parseGiteaIssue(raw: unknown): { issue?: GiteaIssue; error?: str
 
   // Gitea 的指派人字段是 `assignees`（数组，一条 issue 可以指派给多个人）；
   // 老版本/部分接口只给单个 `assignee`。两个都认，人名去重。
-  const person = (v: unknown): string | undefined => {
+  // 显示名和登录名一起留着：卡面显示全名，悬停提示 / 搜索用登录名。
+  const person = (v: unknown): { name: string; login: string } | undefined => {
     if (!v || typeof v !== 'object') return undefined;
     const p = v as { login?: string; full_name?: string };
-    return p.full_name || p.login || undefined;
+    const login = typeof p.login === 'string' ? p.login : '';
+    const name = (typeof p.full_name === 'string' ? p.full_name : '') || login;
+    return name ? { name, login } : undefined;
   };
-  const rawAssignees = Array.isArray(it.assignees)
-    ? it.assignees.map(person)
-    : [person(it.assignee)];
-  const assignees = [...new Set(rawAssignees.filter((name): name is string => !!name))];
+  const rawAssignees = Array.isArray(it.assignees) ? it.assignees : [it.assignee];
+  const assigneeInfos: { name: string; login: string }[] = [];
+  const seen = new Set<string>();
+  for (const raw of rawAssignees) {
+    const info = person(raw);
+    if (!info || seen.has(info.name)) continue;
+    seen.add(info.name);
+    assigneeInfos.push(info);
+  }
+  const assignees = assigneeInfos.map((p) => p.name);
+  const assigneeLogins = assigneeInfos.map((p) => p.login);
 
   // `user` 是创建者 —— 跟指派人不是一回事，分开存。
-  const author = person(it.user);
+  const authorInfo = person(it.user);
+  const author = authorInfo?.name;
+  const authorLogin = authorInfo?.login || undefined;
 
   const milestone =
     it.milestone && typeof it.milestone === 'object'
@@ -90,7 +111,9 @@ export function parseGiteaIssue(raw: unknown): { issue?: GiteaIssue; error?: str
       htmlUrl: String(it.html_url ?? ''),
       labels,
       assignees,
+      assigneeLogins,
       author,
+      authorLogin,
       milestone,
       comments: Number.isFinite(Number(it.comments)) ? Number(it.comments) : 0,
       body: String(it.body ?? ''),

@@ -258,11 +258,18 @@ export function taskMatches(task: TaskSummary, rawQuery: string): boolean {
   if (!q) return true;
   const num = q.match(/^#(\d+)$/);
   if (num) return task.number === Number(num[1]);
+  // 账号 id（Gitea 登录名）跟显示名同等命中：搜 `zhangsan` / `@zhangsan`
+  // 都该找到「张三」的卡。带 `@` 的写法在提示里很常见，两种都认。
+  const loginTerms = [
+    task.authorLogin ?? '',
+    ...(task.assigneeLogins ?? []),
+  ].flatMap((login) => (login ? [login, `@${login}`] : []));
   const hay = [
     `#${task.number}`,
     task.title,
     task.author ?? '',
     task.assignees.join(' '),
+    loginTerms.join(' '),
     task.labels.join(' '),
     dimensionText(task),
     task.note,
@@ -270,6 +277,17 @@ export function taskMatches(task: TaskSummary, rawQuery: string): boolean {
     .join(' ')
     .toLowerCase();
   return hay.includes(q);
+}
+
+/**
+ * 创建人 / 负责人的悬停提示：只显示账号 id（`@login`）。
+ *
+ * 卡面上已经有全名了，提示里再重复一遍是噪音；没有登录名
+ * （老数据 / 已注销）时才退回显示名，免得提示是空的。
+ */
+export function personTip(name: string, login?: string): string {
+  const id = (login ?? '').trim();
+  return id ? `@${id}` : name;
 }
 
 /**

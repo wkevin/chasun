@@ -135,7 +135,11 @@ interface TaskRow {
   dimensions_source: string;
   /** JSON 数组（Gitea 允许一条 issue 指派给多个人）；v3 时代的老列 `assignee` 只有一个 */
   assignees: string;
+  /** JSON 数组，与 `assignees` 同序：每个人的 Gitea 登录名（账号 id） */
+  assignee_logins: string;
   author: string | null;
+  /** 创建者的 Gitea 登录名（账号 id） */
+  author_login: string | null;
   labels: string;
   milestone: string | null;
   comments: number;
@@ -340,7 +344,9 @@ function rowToSummary(row: TaskSummaryRow): TaskSummary {
     production,
     productionSource: production.length > 0 ? 'manual' : 'none',
     assignees: jsonArray(row.assignees),
+    assigneeLogins: jsonArray(row.assignee_logins),
     author: row.author ?? undefined,
+    authorLogin: row.author_login ?? undefined,
     labels: jsonArray(row.labels),
     milestone: row.milestone ?? undefined,
     comments: row.comments,
@@ -377,14 +383,14 @@ const SUMMARY_COLUMNS = `
   number, title, gitea_state, workflow_status, status_source,
   priority, priority_source, difficulty, difficulty_source,
   production, production_source, dimension_refs, dimensions_source,
-  assignees, author, labels, milestone,
+  assignees, assignee_logins, author, author_login, labels, milestone,
   comments, html_url, note, extra, okr_refs,
   gitea_created_at, gitea_updated_at, gitea_closed_at,
   gitea_change_kinds, gitea_change_actor, synced_at, removed,
   created_at, updated_at
 `;
 
-const SCHEMA_VERSION = '8';
+const SCHEMA_VERSION = '9';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS tasks (
@@ -402,7 +408,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   dimension_refs      TEXT    NOT NULL DEFAULT '{}',
   dimensions_source   TEXT    NOT NULL DEFAULT 'none',
   assignees           TEXT    NOT NULL DEFAULT '[]',
+  assignee_logins     TEXT    NOT NULL DEFAULT '[]',
   author              TEXT,
+  author_login        TEXT,
   labels              TEXT    NOT NULL DEFAULT '[]',
   milestone           TEXT,
   comments            INTEGER NOT NULL DEFAULT 0,
@@ -556,6 +564,22 @@ export class TaskStore {
         backfill.run(JSON.stringify({ productions: codes }), source, Number(row.number));
       }
     }
+    if (from < 9) {
+      // v9 记下创建人 / 负责人的 Gitea 登录名（账号 id）：卡面显示的是全名，
+      // 悬停提示和搜索要能按账号找到人。老库没有这份数据，等下次同步补上。
+      const columns = this.db
+        .prepare('PRAGMA table_info(tasks)')
+        .all()
+        .map((col) => String(col.name));
+      if (!columns.includes('assignee_logins')) {
+        this.db.exec(
+          `ALTER TABLE tasks ADD COLUMN assignee_logins TEXT NOT NULL DEFAULT '[]'`
+        );
+      }
+      if (!columns.includes('author_login')) {
+        this.db.exec(`ALTER TABLE tasks ADD COLUMN author_login TEXT`);
+      }
+    }
     this.setMetaValue('schema_version', SCHEMA_VERSION);
   }
 
@@ -694,11 +718,11 @@ export class TaskStore {
            number, title, gitea_state, workflow_status, status_source,
            priority, priority_source, difficulty, difficulty_source,
            production, production_source, dimension_refs, dimensions_source,
-           assignees, author, labels, milestone,
+           assignees, assignee_logins, author, author_login, labels, milestone,
            comments, html_url, body, okr_refs,
            gitea_created_at, gitea_updated_at, gitea_closed_at,
            gitea_change_kinds, gitea_change_actor, synced_at, removed, created_at, updated_at
-         ) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,0,?,?)
+         ) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?,?,?,?, ?,?,?,?, ?,?,?, ?,?,?,0,?,?)
          ON CONFLICT(number) DO UPDATE SET
            title = excluded.title,
            gitea_state = excluded.gitea_state,
@@ -723,7 +747,9 @@ export class TaskStore {
            dimensions_source = CASE WHEN tasks.dimensions_source = 'manual'
                                     THEN 'manual' ELSE excluded.dimensions_source END,
            assignees = excluded.assignees,
+           assignee_logins = excluded.assignee_logins,
            author = excluded.author,
+           author_login = excluded.author_login,
            labels = excluded.labels,
            milestone = excluded.milestone,
            comments = excluded.comments,
@@ -753,7 +779,9 @@ export class TaskStore {
         dimensionRefs,
         dimensionsSource,
         JSON.stringify(issue.assignees),
+        JSON.stringify(issue.assigneeLogins ?? []),
         issue.author ?? null,
+        issue.authorLogin ?? null,
         labels,
         issue.milestone ?? null,
         issue.comments ?? 0,

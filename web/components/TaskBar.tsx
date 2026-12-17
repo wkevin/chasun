@@ -39,7 +39,7 @@ export function TaskSearchBar() {
     <div className="search-bar">
       <input
         className="input input-search"
-        placeholder="搜编号 / 标题 / 创建人 / 负责人 / 类型 / 维度"
+        placeholder="搜编号 / 标题 / 创建人 / 负责人（名字或账号）/ 类型 / 维度"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {

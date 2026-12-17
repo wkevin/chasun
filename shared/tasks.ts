@@ -158,7 +158,11 @@ export interface Task {
   productionSource: TaskProductionSource;
   /** 指派人；一条 issue 可以指派给多个人，没指派就是空数组 */
   assignees: string[];
+  /** 指派人的 Gitea 登录名（账号 id），与 {@link assignees} 同序 */
+  assigneeLogins?: string[];
   author?: string;
+  /** 创建者的 Gitea 登录名（账号 id） */
+  authorLogin?: string;
   labels: string[];
   milestone?: string;
   comments: number;
