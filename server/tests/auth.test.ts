@@ -123,7 +123,12 @@ function fakeGitea() {
       tokenBodies.push(String(init?.body ?? ''));
       // access token 里藏着 login，后面 userinfo 靠它知道「是谁」
       const who = body.get('code') ?? '';
-      return json({ access_token: `at-${who}`, token_type: 'bearer', expires_in: 3600 });
+      return json({
+        access_token: `at-${who}`,
+        refresh_token: `rt-${who}`,
+        token_type: 'bearer',
+        expires_in: 3600,
+      });
     }
     if (url === `${GITEA_WEB}/login/oauth/userinfo`) {
       const token = String(init?.headers && (init.headers as Record<string, string>).authorization);
@@ -300,11 +305,13 @@ describe('第二跳：/api/auth/callback', () => {
     // cookie 里**只有**会话 id：没有「是谁」，更没有 access token
     expect(Object.keys(session).sort()).toEqual(['exp', 'sid', 'v']);
     expect(raw).not.toContain('at-alice');
-    // token 在服务端
+    // token 在服务端；refresh token / 过期时间也一起存（access token 1 小时就过期）
     expect(ctx.sessions.get(session.sid, ctx.now())).toMatchObject({
       login: 'alice',
       name: '李四',
       token: 'at-alice',
+      refreshToken: 'rt-alice',
+      tokenExpiresAt: ctx.now() + 3600_000,
     });
 
     // 换 token 时把 code_verifier 和 redirect_uri 原样带回去了（client_secret 也在）

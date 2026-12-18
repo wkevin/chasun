@@ -9,8 +9,9 @@ import type { Request, RequestHandler, Response } from 'express';
 import { config } from '../config.ts';
 import { SESSION_COOKIE, parseCookies, setSignedCookie, verifyToken } from './cookies.ts';
 import { createIdentityResolver } from './identity.ts';
+import { OAuthError, refreshAccessToken } from './oauth.ts';
 import { createAuthRouter } from './routes.ts';
-import { openSessionStore } from './sessions.ts';
+import { openSessionStore, type SessionRecord } from './sessions.ts';
 import type { AuthDeps, SessionCookie } from './types.ts';
 
 export type { AuthDeps, OAuthState, SessionCookie, SessionUser } from './types.ts';
@@ -28,13 +29,90 @@ export function createAuth(deps: AuthDeps = {}) {
   }
 
   const now = () => deps.now?.() ?? Date.now();
+  const fetchImpl = deps.fetch ?? fetch;
   const sessions = deps.sessions ?? openSessionStore(config.sessionDbPath);
   const identity = createIdentityResolver(deps);
 
-  /** 当前会话的 Gitea access token（没登录 / 会话没了 = null）。 */
-  const accessToken = (req: Request): string | null => {
+  /**
+   * 提前多久续期。
+   *
+   * Gitea 的 access token 默认 1 小时（`ACCESS_TOKEN_EXPIRATION_TIME`）。留 60 秒
+   * 余量，避免「刚好在路上过期」—— 一次 401 用户就会看到「登录失效」，体验上
+   * 跟真的要重登没区别。
+   */
+  const TOKEN_REFRESH_MARGIN_MS = 60_000;
+
+  /** 同一个会话的续期请求合并：并发接口不该各自去换一次 token（refresh token 可能一次性） */
+  const refreshing = new Map<string, Promise<SessionRecord | null>>();
+
+  /**
+   * 用 refresh token 换一对新令牌，写回会话。
+   *
+   * 上游明确拒绝（4xx）时**删掉会话**：留着只会让页面「看着登录着、其实什么都
+   * 做不了」，删了下次 /me 就是没登录，用户能看见重新登录的入口。网络 / 5xx
+   * 这类临时故障不动会话，下次请求还会再试。
+   */
+  const refreshSession = (record: SessionRecord): Promise<SessionRecord | null> => {
+    const running = refreshing.get(record.id);
+    if (running) return running;
+
+    const task = (async () => {
+      try {
+        const tokens = await refreshAccessToken(record.refreshToken, fetchImpl, now());
+        return sessions.updateTokens(
+          record.id,
+          {
+            accessToken: tokens.accessToken,
+            // Gitea 开了 INVALIDATE_REFRESH_TOKENS 时每次续期都会换一个新的
+            refreshToken: tokens.refreshToken || record.refreshToken,
+            tokenExpiresAt: tokens.expiresAt,
+          },
+          now()
+        );
+      } catch (err) {
+        if (err instanceof OAuthError && err.permanent) {
+          sessions.delete(record.id);
+        } else {
+          console.warn(`[auth] 续期 Gitea token 失败：${(err as Error).message}`);
+        }
+        return null;
+      } finally {
+        refreshing.delete(record.id);
+      }
+    })();
+    refreshing.set(record.id, task);
+    return task;
+  };
+
+  /**
+   * 当前会话的 Gitea access token（没登录 / 会话没了 = null）。
+   *
+   * **快过期就先续**：Gitea 的 access token 只活 1 小时，而会话是 7 天。不续的话
+   * 登录一小时后预览评论 / 写评论都会 401，用户只能退出重登（这就是「过一会儿
+   * 最新评论就不加载」的原因）。`forceRefresh` 给「上游已经回了 401」的调用方
+   * 用：可能是时钟偏差或 token 被提前吊销，强制换一次再说。
+   */
+  const accessToken = async (
+    req: Request,
+    opts: { forceRefresh?: boolean } = {}
+  ): Promise<string | null> => {
     if (!req.auth) return null;
-    return sessions.get(req.auth.sid, now())?.token ?? null;
+    const record = sessions.get(req.auth.sid, now());
+    if (!record) return null;
+
+    const expiringSoon =
+      record.tokenExpiresAt > 0 && record.tokenExpiresAt - now() <= TOKEN_REFRESH_MARGIN_MS;
+    if (!opts.forceRefresh && !expiringSoon) return record.token;
+
+    if (!record.refreshToken) {
+      // 升级前建的老会话没有 refresh token：续不了。已经过期就别再拿去撞 401，
+      // 让读接口回退到服务端 token、写接口明确说「重新登录」。
+      const expired = record.tokenExpiresAt > 0 && record.tokenExpiresAt <= now();
+      return opts.forceRefresh || expired ? null : record.token;
+    }
+
+    const renewed = await refreshSession(record);
+    return renewed?.token ?? null;
   };
 
   /**

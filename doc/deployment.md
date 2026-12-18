@@ -185,6 +185,20 @@ cookie 是签了名的（HMAC-SHA256，`SESSION_SECRET`），但里面**只有�
 登录那一刻出现过一次。这个 token 能直接操作 Gitea，所以放在服务端、不进 cookie。
 身份每次现查 Gitea，缓存 `IDENTITY_TTL`（默认 60s）。
 
+**Gitea token 会自动续期**：access token 的寿命远比会话短 —— Gitea 默认
+`ACCESS_TOKEN_EXPIRATION_TIME = 3600`（1 小时），而 chasun 会话默认 7 天。登录时
+chasun 会把 OAuth 响应里的 refresh token 和过期时间一起存进会话库，之后用到本人
+token（评论预览 / 写评论）时若快过期，就先向 Gitea 续一次并写回库；并发请求共用
+同一次续期。续期是**惰性**的（不是后台定时任务）：浏览器关着 / 页面闲置期间不续，
+下次真正用到时再补 —— 所以隔几天再打开也能接着用，只要会话和 refresh token 都还没过期。
+refresh token 被明确拒绝（`invalid_grant` / `invalid_token`）时才删掉会话、要求重新登录。
+
+**升级前已存在的老会话没有 refresh token**：评论预览在本人 token 失效后会回退到
+服务端 token（照常显示），写评论则要求重新登录一次；之后就能自动续。
+
+Gitea 侧的 `REFRESH_TOKEN_EXPIRATION_TIME`（默认约 730 小时 / 30 天）要
+**不短于** `SESSION_TTL`，否则会出现「会话还在、但已经续不了」——只能重新登录。
+
 Gitea 侧要建一个 OAuth2 应用。**公开客户端**（`confidential_client: false`）就行 ——
 chasun 走的是公开客户端 + PKCE，不依赖 secret；建成机密客户端也可以，把 secret 配进
 `GITEA_OAUTH_CLIENT_SECRET`。用 API 建要带 `write:user` scope 的 token：

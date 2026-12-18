@@ -52,8 +52,17 @@ export interface TaskRouterDeps {
   readOkr?: ReadOkr;
   /** 写 Gitea 评论用的 fetch（测试注入假 Gitea；不传就是真的） */
   giteaFetch?: FetchLike;
-  /** 取当前登录者的 Gitea access token（没登录 / 会话失效 = null） */
-  getAccessToken?: (req: express.Request) => string | null;
+  /**
+   * 取当前登录者的 Gitea access token（没登录 / 会话失效 = null）。
+   *
+   * 是异步的：access token 快过期时会先用 refresh token 续一次（见
+   * auth/index.ts 的 accessToken）。`forceRefresh` = 「上游已经回了 401，
+   * 强制换一对新的再试」。
+   */
+  getAccessToken?: (
+    req: express.Request,
+    opts?: { forceRefresh?: boolean }
+  ) => Promise<string | null>;
 }
 
 /** 评论正文：不能空、不能光是空白，也不能长到把 issue 刷爆 */
@@ -101,6 +110,57 @@ export function createTaskRouter(deps: TaskRouterDeps): express.Router {
 
   /** 「最后一条评论」的服务端缓存（每个 app 一份，见 lastCommentCache.ts） */
   const lastComments = createLastCommentCache();
+
+  /**
+   * 登录者 token 的请求失败。
+   *
+   * `retriedWithNewToken` 区分两种 401：
+   *   - `false`：根本没换成新 token（老会话没有 refresh token / 续期被拒）；
+   *   - `true`：已经续过一次、用新 token 重试仍然 401。
+   * 读预览只在**前者**回退服务端 token —— 后者说明 Gitea 对这个登录本身仍回 401，
+   * 再拿服务端 token 试会把「该重新登录」和「服务端配置坏了」混在一起。
+   */
+  class UserTokenRequestError extends GiteaApiError {
+    constructor(
+      original: GiteaApiError,
+      readonly retriedWithNewToken: boolean
+    ) {
+      super(original.status, original.message);
+      this.name = 'UserTokenRequestError';
+    }
+  }
+
+  /**
+   * 用登录者的 token 调 Gitea；上游回 401 就强制续一次再试。
+   *
+   * 正常路径上 token 已经按过期时间续过了（见 auth/index.ts 的 accessToken），
+   * 这里是兜底：Gitea 没给 `expires_in`、两边时钟有偏差、或者 token 被提前吊销。
+   * 续期成功就带着新 token 重试一次；续不了就抛 `UserTokenRequestError`（带着
+   * 原始状态码），由路由决定要不要回退 / 怎么提示。
+   */
+  const withUserToken = async <T>(
+    req: express.Request,
+    token: string,
+    run: (token: string) => Promise<T>
+  ): Promise<T> => {
+    try {
+      return await run(token);
+    } catch (err) {
+      if (!(err instanceof GiteaApiError) || err.status !== 401) throw err;
+      const renewed = (await deps.getAccessToken?.(req, { forceRefresh: true })) ?? null;
+      if (!renewed || renewed === token) {
+        throw new UserTokenRequestError(err, false);
+      }
+      try {
+        return await run(renewed);
+      } catch (retryErr) {
+        if (retryErr instanceof GiteaApiError && retryErr.status === 401) {
+          throw new UserTokenRequestError(retryErr, true);
+        }
+        throw retryErr;
+      }
+    }
+  };
 
   /** `:number` 不是正整数就回 400，返回 null；是就返回那个数 */
   const parseNumber = (raw: string, res: express.Response): number | null => {
@@ -171,8 +231,9 @@ export function createTaskRouter(deps: TaskRouterDeps): express.Router {
    * 这条 issue 的最后一条评论（**只给评论框的「最新」预览用**）。
    *
    * 不是评论列表：只取尾部一页、最多 3 条，挑最后一条有正文的。
-   * **不登录也能读**（评论本来就是可读的）：登录了用登录者自己的 token，跟写评论
-   * 同一套权限；没登录就用服务端的 token。只读模式（`READONLY=1`）下 GET 照常放行。
+   * **不登录也能读**（评论本来就是可读的）：登录了优先用登录者自己的 token，跟写评论
+   * 同一套权限；本人 token 失效且无法续期时，读会回退到服务端 token（写不会）；
+   * 没登录直接用服务端 token。只读模式（`READONLY=1`）下 GET 照常放行。
    *
    * 上游是**别人的 Gitea**，所以这里挡四道：
    *   - 总开关关掉（`TASK_COMMENT_PREVIEW=0`）就直接 404 —— 一个字节都不去 Gitea 取；
@@ -195,8 +256,9 @@ export function createTaskRouter(deps: TaskRouterDeps): express.Router {
       return;
     }
 
-    const userToken = deps.getAccessToken?.(req) ?? null;
-    const token = userToken || config.giteaToken;
+    const userToken = (await deps.getAccessToken?.(req)) ?? null;
+    const serverToken = config.giteaToken || null;
+    const token = userToken || serverToken;
     if (!token) {
       res
         .status(400)
@@ -225,23 +287,52 @@ export function createTaskRouter(deps: TaskRouterDeps): express.Router {
     }
 
     // token 的身份进缓存 key：不同 token 看到的评论可能不同（权限），不能串
-    const cacheKey = `${tokenCacheKey(token)}:${number}`;
-    const cached = lastComments.peek(cacheKey);
-    if (cached !== undefined) {
-      res.json({ ok: true, data: { comment: cached } });
-      return;
-    }
-
-    try {
-      const comment = await lastComments.load(cacheKey, number, () =>
-        fetchLastIssueComment(number, token, knownComments, deps.giteaFetch)
+    const readWith = (tok: string) => {
+      const key = `${tokenCacheKey(tok)}:${number}`;
+      const cached = lastComments.peek(key);
+      if (cached !== undefined) return Promise.resolve(cached);
+      return lastComments.load(key, number, () =>
+        fetchLastIssueComment(number, tok, knownComments, deps.giteaFetch)
       );
+    };
+
+    // 最后这次请求实际用的是不是登录者的 token：决定 401 该翻译成
+    // 「请重新登录」还是「服务端 token 配置有问题」。
+    let usedUserToken = userToken !== null;
+    try {
+      // 登录者的 token 被上游回 401：强制续一次再试。匿名用的是服务端 token，
+      // 没有「续期」这回事（它过期是部署配置问题，重试也一样）。
+      let comment: Awaited<ReturnType<typeof readWith>>;
+      if (userToken) {
+        try {
+          comment = await withUserToken(req, userToken, readWith);
+        } catch (err) {
+          // 本人 token 彻底不能用（升级前的老会话没有 refresh token，或续期被拒）：
+          // 读预览本来就允许匿名、匿名走的是服务端 token，所以这里**只对读**回退一次，
+          // 不让「登录坏了」连累一个本来能看的提示。写评论不做这种回退 ——
+          // 那就变成拿管理员身份替用户发言了。
+          if (
+            !(err instanceof UserTokenRequestError) ||
+            err.retriedWithNewToken ||
+            err.status !== 401 ||
+            !serverToken ||
+            serverToken === userToken
+          ) {
+            throw err;
+          }
+          usedUserToken = false;
+          comment = await readWith(serverToken);
+        }
+      } else {
+        usedUserToken = false;
+        comment = await readWith(token);
+      }
       res.json({ ok: true, data: { comment } });
     } catch (err) {
       if (err instanceof GiteaApiError) {
         if (err.status === 401) {
           // 登录者的 token 过期 → 让他重新登录；服务端 token 被拒 → 是部署配置问题
-          if (userToken) {
+          if (usedUserToken) {
             res
               .status(401)
               .json(fail('AUTH_EXPIRED', `Gitea 不认这个登录了，请重新登录（${err.message}）`));
@@ -332,7 +423,7 @@ export function createTaskRouter(deps: TaskRouterDeps): express.Router {
       res.status(401).json(fail('AUTH_REQUIRED', '评论前请先登录（顶栏最右端）'));
       return;
     }
-    const token = deps.getAccessToken?.(req) ?? null;
+    const token = (await deps.getAccessToken?.(req)) ?? null;
     if (!token) {
       res.status(401).json(fail('AUTH_REQUIRED', '登录已经失效，请重新登录'));
       return;
@@ -349,7 +440,9 @@ export function createTaskRouter(deps: TaskRouterDeps): express.Router {
     }
 
     try {
-      const comment = await postIssueComment(number, parsed.data.body, token, deps.giteaFetch);
+      const comment = await withUserToken(req, token, (tok) =>
+        postIssueComment(number, parsed.data.body, tok, deps.giteaFetch)
+      );
       // 刚发的这条就是最后一条：预览缓存里这个编号的旧结果全部作废
       lastComments.forgetNumber(number);
       res.status(201).json({ ok: true, data: { comment } });

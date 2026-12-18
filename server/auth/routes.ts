@@ -127,12 +127,24 @@ export function createAuthRouter({
     }
 
     try {
-      const accessToken = await exchangeCode(q.code, stored.verifier, stored.redirectUri, fetchImpl);
-      const user = await fetchUser(accessToken, fetchImpl);
-      // token 存服务端；cookie 里只放会话 id
+      const tokens = await exchangeCode(
+        q.code,
+        stored.verifier,
+        stored.redirectUri,
+        fetchImpl,
+        now()
+      );
+      const user = await fetchUser(tokens.accessToken, fetchImpl);
+      // token 存服务端；cookie 里只放会话 id。
+      // refresh token / 过期时间一起存：access token 默认 1 小时就过期，
+      // 不存这两样就没法续期（见 auth/index.ts 的 accessToken）。
       const record = sessions.create(
         { login: user.login, name: user.name },
-        accessToken,
+        {
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+          tokenExpiresAt: tokens.expiresAt,
+        },
         config.sessionTtlSeconds,
         now()
       );

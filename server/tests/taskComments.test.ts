@@ -37,6 +37,7 @@ writeFileSync(process.env.MD_PATH, '# O1 目标\n\n1. 一条 KR —— @某人 #
 
 const { createApp } = await import('../app.ts');
 const { createMemorySessionStore } = await import('../auth/sessions.ts');
+const { signToken } = await import('../auth/cookies.ts');
 
 afterAll(() => {
   delete process.env.SESSION_SECRET;
@@ -70,6 +71,11 @@ function fakeGitea() {
   let totalHeader = true;
   /** GET 评论时 Gitea 回什么状态（0 = 正常） */
   let readStatus = 0;
+  /** 续期时 Gitea 是否拒绝（模拟 refresh token 过期 / 被吊销 / client 配错） */
+  let refreshFails = false;
+  let refreshError = 'invalid_grant';
+  /** 这些 access token 已被上游判为过期（不管我们本地算的过期时间） */
+  const rejected = new Set<string>();
 
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
@@ -90,8 +96,29 @@ function fakeGitea() {
 
     // —— 登录（OAuth）——
     if (url === `${GITEA_WEB}/login/oauth/access_token`) {
-      const who = new URLSearchParams(body).get('code') ?? '';
-      return json({ access_token: `at-${who}`, token_type: 'bearer' });
+      const form = new URLSearchParams(body);
+      if (form.get('grant_type') === 'refresh_token') {
+        if (refreshFails) {
+          return json({ error: refreshError, error_description: 'refresh failed' }, 400);
+        }
+        // refresh token 里藏着 login：`rt-dev1` → 新 access token `at-dev1-refreshed`
+        const login = (form.get('refresh_token') ?? '').replace(/^rt-/, '');
+        return json({
+          access_token: `at-${login}-refreshed`,
+          refresh_token: `rt-${login}-2`,
+          token_type: 'bearer',
+          // 也给 120 秒：连着拨两次时钟就能测到「新 refresh token 被存下来并再次使用」
+          expires_in: 120,
+        });
+      }
+      const who = form.get('code') ?? '';
+      // access token 只给 120 秒：测试里拨 61 秒就能进入续期窗口
+      return json({
+        access_token: `at-${who}`,
+        refresh_token: `rt-${who}`,
+        token_type: 'bearer',
+        expires_in: 120,
+      });
     }
     if (url === `${GITEA_WEB}/login/oauth/userinfo`) {
       const login = (headers.authorization ?? '').replace(/^Bearer at-/, '');
@@ -106,14 +133,18 @@ function fakeGitea() {
 
     // —— 评论：写一条 / 读最后一条 ——
     const m = url.match(new RegExp(`^${GITEA_API}/repos/${REPO}/issues/(\\d+)/comments(\\?.*)?$`));
+    /** 请求里带的 token（去掉 `token ` 前缀）；被标成过期的就当 Gitea 回 401 */
+    const bearer = (headers.authorization ?? '').replace(/^token /, '');
     if (m && method === 'POST' && !m[2]) {
       if (postStatus !== 201) return json({ message: 'forbidden' }, postStatus);
-      const who = (headers.authorization ?? '').replace(/^token at-/, '');
+      if (rejected.has(bearer)) return json({ message: 'token expired' }, 401);
+      const who = bearer.replace(/^at-/, '');
       const { body: text } = JSON.parse(body) as { body: string };
       return json(rawComment(99, text, { login: who, full_name: `名字-${who}`, avatar_url: '' }), 201);
     }
     if (m && method === 'GET' && m[2]) {
       if (readStatus) return json({ message: 'nope' }, readStatus);
+      if (rejected.has(bearer)) return json({ message: 'token expired' }, 401);
       const qs = new URL(url).searchParams;
       const page = Number(qs.get('page') ?? '1');
       const limit = Number(qs.get('limit') ?? '3');
@@ -135,19 +166,42 @@ function fakeGitea() {
     /** 读评论的那些请求（GET …/comments?…） */
     readCalls: () =>
       calls.filter((c) => c.method === 'GET' && /\/comments\?/.test(c.url)),
+    /** 续期请求（grant_type=refresh_token） */
+    refreshCalls: () =>
+      calls.filter(
+        (c) =>
+          c.url === `${GITEA_WEB}/login/oauth/access_token` &&
+          new URLSearchParams(c.body).get('grant_type') === 'refresh_token'
+      ),
     setPostStatus: (s: number) => (postStatus = s),
     setReadStatus: (s: number) => (readStatus = s),
     setComments: (list: { id: number; body: string }[]) => (comments = list),
     setTotalHeader: (on: boolean) => (totalHeader = on),
+    /** 让 Gitea 拒绝续期（refresh token 过期 / 被吊销 / client 配错） */
+    failRefresh: (code = 'invalid_grant') => {
+      refreshFails = true;
+      refreshError = code;
+    },
+    /** 让 Gitea 把这个 access token 当成已过期（回 401） */
+    rejectToken: (token: string) => rejected.add(token),
   };
 }
 
 function makeApp() {
   const gitea = fakeGitea();
+  const sessions = createMemorySessionStore();
+  // 拨时钟的钩子：access token 的过期时间由 auth 层的 now() 算，不拨就测不了续期
+  let clock = Date.now();
   const app = createApp({
-    auth: { fetch: gitea.fetchImpl, sessions: createMemorySessionStore() },
+    auth: { fetch: gitea.fetchImpl, now: () => clock, sessions },
   });
-  return { app, gitea };
+  return {
+    app,
+    gitea,
+    sessions,
+    now: () => clock,
+    advance: (ms: number) => (clock += ms),
+  };
 }
 
 /** 走完「跳去 Gitea → 跳回来」，返回一个带着会话 cookie 的 agent。 */
@@ -323,6 +377,147 @@ describe('GET /api/tasks/:number/last-comment', () => {
     const agent = await loginAs(ro, 'dev1');
     const res = await agent.get('/api/tasks/5/last-comment').expect(200);
     expect(res.body.data.comment.body).toBe('只读也能读');
+  });
+});
+
+/* ----------------- access token 续期 -----------------
+ * Gitea 的 access token 默认 1 小时就过期，而 chasun 的会话是 7 天。
+ * 不续期的话，登录一小时后预览 / 写评论都会 401，只能退出重登。 */
+
+describe('Gitea access token 过期 / 被拒', () => {
+  it('快过期时自动用 refresh token 续期，不用重新登录', async () => {
+    const { app, gitea, advance } = makeApp();
+    gitea.setComments([{ id: 1, body: '最新的' }]);
+    const agent = await loginAs(app, 'dev1');
+    // 登录时 access token 只有 120 秒；过 61 秒就进入 60 秒续期窗口
+    advance(61_000);
+    // 就算上游已经不认旧 token，也应该先续期、再用新 token 去取
+    gitea.rejectToken('at-dev1');
+
+    const res = await agent.get('/api/tasks/5/last-comment').expect(200);
+    expect(res.body.data.comment.body).toBe('最新的');
+    expect(gitea.refreshCalls()).toHaveLength(1);
+    expect(gitea.readCalls().at(-1)!.auth).toBe('token at-dev1-refreshed');
+  });
+
+  it('refresh token 会轮换：下一次续期用的是 Gitea 新发的那一个', async () => {
+    const { app, gitea, advance } = makeApp();
+    gitea.setComments([{ id: 1, body: '还能看' }]);
+    const agent = await loginAs(app, 'dev1');
+
+    // 第一次续期：rt-dev1 → rt-dev1-2
+    advance(61_000);
+    await agent.get('/api/tasks/5/last-comment').expect(200);
+    // 新 access token 也是 120 秒：再拨 61 秒又会续一次
+    advance(61_000);
+    await agent.get('/api/tasks/5/last-comment').expect(200);
+
+    const forms = gitea.refreshCalls().map((c) => new URLSearchParams(c.body));
+    expect(forms).toHaveLength(2);
+    expect(forms[0].get('refresh_token')).toBe('rt-dev1');
+    // 如果没把轮换后的 refresh token 存回去，这里会是 rt-dev1（Gitea 开了
+    // INVALIDATE_REFRESH_TOKENS 时第二次就会失败）
+    expect(forms[1].get('refresh_token')).toBe('rt-dev1-2');
+  });
+
+  it('上游提前判过期（还没到本地算的过期点）：收到 401 后强制续期并重试', async () => {
+    const { app, gitea } = makeApp();
+    gitea.setComments([{ id: 1, body: '重试成功' }]);
+    const agent = await loginAs(app, 'dev1');
+    gitea.rejectToken('at-dev1');
+
+    const res = await agent.get('/api/tasks/5/last-comment').expect(200);
+    expect(res.body.data.comment.body).toBe('重试成功');
+    expect(gitea.readCalls().map((r) => r.auth)).toEqual([
+      'token at-dev1',
+      'token at-dev1-refreshed',
+    ]);
+  });
+
+  it('写评论时也一样：401 之后续期重试，作者还是本人', async () => {
+    const { app, gitea } = makeApp();
+    const agent = await loginAs(app, 'dev1');
+    gitea.rejectToken('at-dev1');
+
+    const res = await agent.post('/api/tasks/5/comments').send({ body: '续期后还能写' }).expect(201);
+    expect(res.body.data.comment.author).toBe('名字-dev1-refreshed');
+    const posted = gitea.commentCalls().filter((c) => c.method === 'POST');
+    expect(posted.at(-1)!.auth).toBe('token at-dev1-refreshed');
+  });
+
+  it('refresh token 也被拒 → 会话作废；本次预览回退到服务端 token，之后按未登录处理', async () => {
+    const { app, gitea, advance } = makeApp();
+    gitea.setComments([{ id: 1, body: '服务端也能读' }]);
+    gitea.failRefresh();
+    const agent = await loginAs(app, 'dev1');
+    advance(61_000); // 进入续期窗口
+    gitea.rejectToken('at-dev1');
+
+    // 续期被明确拒绝：会话删掉，本次预览用服务端 token 照常读
+    const res = await agent.get('/api/tasks/5/last-comment').expect(200);
+    expect(res.body.data.comment.body).toBe('服务端也能读');
+    expect(gitea.readCalls().at(-1)!.auth).toBe('token admin-token');
+
+    // 下一次 /me 就是没登录 —— 页面会给用户重新登录的入口
+    const me = await agent.get('/api/auth/me').expect(200);
+    expect(me.body.data.user).toBeNull();
+
+    // 写评论也不该再拿死 token 去撞：明确要重新登录
+    await agent.post('/api/tasks/5/comments').send({ body: '还能写吗' }).expect(401);
+  });
+
+  it('续期因 client 配置类错误失败（不是会话的错）→ 会话保留，不误踢所有人', async () => {
+    const { app, gitea, advance } = makeApp();
+    gitea.setComments([{ id: 1, body: '照常显示' }]);
+    gitea.failRefresh('invalid_client');
+    const agent = await loginAs(app, 'dev1');
+    advance(61_000);
+    gitea.rejectToken('at-dev1');
+
+    // 续不了就用服务端 token 读，预览不受影响
+    const res = await agent.get('/api/tasks/5/last-comment').expect(200);
+    expect(res.body.data.comment.body).toBe('照常显示');
+    expect(gitea.readCalls().at(-1)!.auth).toBe('token admin-token');
+
+    // 会话没被删：配置修好之后还能接着续
+    const me = await agent.get('/api/auth/me').expect(200);
+    expect(me.body.data.user.login).toBe('dev1');
+  });
+
+  it('升级前的老会话（没有 refresh token）：预览 401 后回退服务端 token，写评论仍要重登', async () => {
+    const { app, gitea, sessions, now } = makeApp();
+    gitea.setComments([{ id: 1, body: '老会话也能看' }]);
+    // 老会话：只有一个 access token，没有 refresh token，也不知道过期时间（0）
+    const rec = sessions.create(
+      { login: 'old', name: '老用户' },
+      { accessToken: 'at-old', refreshToken: '', tokenExpiresAt: 0 },
+      3600,
+      now()
+    );
+    const cookie = `chasun_session=${signToken(
+      { v: 2, sid: rec.id, exp: Math.floor(rec.expiresAt / 1000) },
+      SECRET
+    )}`;
+    gitea.rejectToken('at-old');
+
+    // 读：本人 token 撞 401、又没法续 → 回退服务端 token，预览照常
+    const res = await request(app)
+      .get('/api/tasks/5/last-comment')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(res.body.data.comment.body).toBe('老会话也能看');
+    expect(gitea.readCalls().map((r) => r.auth)).toEqual([
+      'token at-old',
+      'token admin-token',
+    ]);
+
+    // 写：不能回退到服务端 token（否则作者就变成管理员了）→ 401 请重新登录
+    const write = await request(app)
+      .post('/api/tasks/5/comments')
+      .set('Cookie', cookie)
+      .send({ body: '老会话还想写' })
+      .expect(401);
+    expect(write.body.error.code).toBe('AUTH_EXPIRED');
   });
 });
 
