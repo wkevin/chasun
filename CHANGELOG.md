@@ -1,5 +1,12 @@
 # chasun
 
+## 0.1.8
+
+### Patch Changes
+
+- d5bdc23: 任务表可循环选择
+- 4a286bf: fix: Gitea access token 过期后自动用 refresh token 续期，修复「登录约一小时后最新评论不再加载、必须退出重登」
+
 ## 0.1.7
 
 ### Patch Changes
