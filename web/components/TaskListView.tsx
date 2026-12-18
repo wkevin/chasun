@@ -343,7 +343,7 @@ export function TaskListView() {
   }, [fieldMenu]);
 
   /**
-   * 任务表的键盘：j/k（或 ↑↓）选行、Home / End 到头、PgUp / PgDn 翻一屏、
+   * 任务表的键盘：j/k（或 ↑↓）选行（到头绕回另一头）、Home / End 到头、PgUp / PgDn 翻一屏、
    * Space / Shift+Space 翻详情正文（正文有滚动条时）、
    * d / Enter 开详情、c 去写评论、i / v 去 Gitea（issue）、
    * o / r 跳到关联的 OKR、s / p 开状态 / 优先级的下拉、t 置顶 / 取消置顶、
@@ -466,12 +466,14 @@ export function TaskListView() {
           e.preventDefault(); // 方向键默认会滚页面
           const dir = e.key === 'j' || e.key === 'J' || e.key === 'ArrowDown' ? 1 : -1;
           const i = selected === null ? -1 : visible.findIndex((t) => t.number === selected);
+          // 到头就绕回另一头：还没选时 ↑ 落到最末一条，再 ↓ 就该回到第一条；
+          // 同理在最后一条按 j 回到开头、在第一条按 k 落到末尾。
           const next =
             i < 0
               ? dir > 0
                 ? 0
                 : visible.length - 1
-              : Math.min(visible.length - 1, Math.max(0, i + dir));
+              : (i + dir + visible.length) % visible.length;
           const nextNumber = visible[next].number;
           setSelected(nextNumber);
           // 详情开着的时候，上下扫到哪条就跟着看哪条 —— 不关掉，也不再多开一个。
